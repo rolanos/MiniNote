@@ -21,7 +21,7 @@ public sealed class WorkspaceBackups(NotesDbContext db, TimeProvider clock)
             {
                 Format = WorkspaceBackup.FormatName, Version = WorkspaceBackup.CurrentVersion, Notebooks = notebooks,
                 Tags = tags, Notes = notes.Select(n => new BackupNote(n.Id, n.NotebookId, n.Title, n.Content,
-                    n.CreatedAt, n.DeletedAt, n.SortPosition, n.Tags.Select(t => t.Id).Order().ToArray())).ToArray()
+                    n.CreatedAt, n.DeletedAt, n.SortPosition, n.Tags.Select(t => t.Id).Order().ToArray(), n.CreationFingerprint)).ToArray()
             };
             await transaction.CommitAsync(token);
             return backup;
@@ -57,7 +57,8 @@ public sealed class WorkspaceBackups(NotesDbContext db, TimeProvider clock)
             db.Notebooks.AddRange(notebooks.Values);
             db.Tags.AddRange(tags.Values);
             db.Notes.AddRange(backup.Notes.Select(n => Note.FromBackup(n.Id, n.Title, n.Content, n.CreatedAt.UtcDateTime,
-                n.DeletedAt?.UtcDateTime, n.SortPosition, version, notebooks[n.NotebookId], n.TagIds.Select(id => tags[id]))));
+                n.DeletedAt?.UtcDateTime, n.SortPosition, version, notebooks[n.NotebookId], n.TagIds.Select(id => tags[id]),
+                n.CreationFingerprint)));
             await db.SaveChangesAsync(token);
             await transaction.CommitAsync(token);
         }, cancellationToken);
@@ -96,6 +97,9 @@ public sealed class WorkspaceBackups(NotesDbContext db, TimeProvider clock)
             if (note.TagIds is null || note.TagIds.Any(id => !tags.Contains(id))
                 || note.TagIds.Distinct().Count() != note.TagIds.Count)
                 throw Invalid("В копии есть некорректные связи заметок и тегов.");
+            if (note.CreationFingerprint is { } fingerprint
+                && (fingerprint.Length != 64 || fingerprint.Any(character => !char.IsAsciiHexDigitUpper(character))))
+                throw Invalid("В копии есть некорректная контрольная сумма запроса создания заметки.");
         }
 
         if (backup.Notes.Count < 2) return;

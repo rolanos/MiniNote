@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from '../../components/Icon';
 
 const taskPattern = /^([ \t]*[-*] \[)([ xX])(\][ \t])([^\n]*)$/;
+const fencePattern = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 const continuation = '  | ';
 const marker = '- [ ] ';
 const maxLength = 2_610_000;
@@ -18,10 +19,29 @@ type Task = {
 type LineRange = { start: number; end: number };
 type TextBlock = LineRange & { kind: 'text'; text: string };
 
-function readBlocks(lines: string[], editing: LineRange | null) {
+function findFenceStarts(lines: string[]) {
+  const starts = new Uint32Array(lines.length + 1);
+  let open = '';
+  let start = 0;
+  for (const [index, line] of lines.entries()) {
+    const fence = fencePattern.exec(line);
+    if (open) {
+      starts[index] = start;
+      if (fence && fence[1][0] === open[0] && fence[1].length >= open.length && !fence[2].trim()) open = '';
+    } else if (fence && (fence[1][0] === '~' || !fence[2].includes('`'))) {
+      open = fence[1];
+      start = index + 1;
+      starts[index] = start;
+    }
+  }
+  if (open) starts[lines.length] = start;
+  return starts;
+}
+
+function readBlocks(lines: string[], editing: LineRange | null, fenceStarts: Uint32Array) {
   const blocks: (Task | TextBlock)[] = [];
   const isEditing = (index: number) => editing && index >= editing.start && index < editing.end;
-  const matchTask = (index: number) => isEditing(index) ? null : taskPattern.exec(lines[index]);
+  const matchTask = (index: number) => isEditing(index) || fenceStarts[index] ? null : taskPattern.exec(lines[index]);
   for (let start = 0; start < lines.length;) {
     const match = matchTask(start);
     let end = start + 1;
@@ -114,7 +134,8 @@ export function NoteBody({ content, placeholder, onChange }: {
   const [focusedTask, setFocusedTask] = useState<number | null>(null);
   const lastText = useRef<{ start: number; field: HTMLTextAreaElement } | null>(null);
   const lines = content.split(/\r\n|\r|\n/);
-  const blocks = readBlocks(lines, plainEdit);
+  const fenceStarts = findFenceStarts(lines);
+  const blocks = readBlocks(lines, plainEdit, fenceStarts);
   const hasTasks = blocks.some(block => block.kind === 'task');
   const firstText = blocks.find(block => block.kind === 'text');
 
@@ -140,10 +161,12 @@ export function NoteBody({ content, placeholder, onChange }: {
     const active = anchor?.field.isConnected && blocks.find(
       block => block.kind === 'text' && block.start === anchor.start,
     );
-    const start = active && anchor
+    const insertionLine = active && anchor
       ? active.start + anchor.field.value.slice(0, anchor.field.selectionStart).split('\n').length - 1
       : lines[lines.length - 1] === '' ? lines.length - 1 : lines.length;
-    const line = lines[start];
+    const fenceStart = fenceStarts[insertionLine];
+    const start = fenceStart ? fenceStart - 1 : insertionLine;
+    const line = fenceStart ? undefined : lines[start];
     if (!writeLines({ start, end: start + Number(line !== undefined) }, [marker + (line ?? '')])) return;
 
     lastText.current = null;

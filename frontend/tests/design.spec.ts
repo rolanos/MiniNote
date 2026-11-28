@@ -21,6 +21,29 @@ async function box(locator: Locator) {
   return bounds;
 }
 
+async function contrast(locator: Locator, pseudo: '::placeholder' | null = null) {
+  const [foreground, background] = await locator.evaluate((element, pseudo) => {
+    const style = getComputedStyle(element, pseudo);
+    if (style.opacity && style.opacity !== '1') throw new Error('Текст полупрозрачный.');
+    for (let layer: Element | null = element; layer; layer = layer.parentElement) {
+      const color = getComputedStyle(layer).backgroundColor;
+      if (color !== 'rgba(0, 0, 0, 0)') return [style.color, color];
+    }
+    throw new Error('Фон текста не задан.');
+  }, pseudo, { timeout: 5000 });
+  const luminance = (color: string) => {
+    const channels = color.match(/^rgb\((\d+), (\d+), (\d+)\)$/)?.slice(1);
+    if (!channels) throw new Error(`Ожидался непрозрачный цвет RGB, получен ${color}.`);
+    const [r, g, b] = channels.map(channel => {
+      const value = Number(channel) / 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const values = [luminance(foreground), luminance(background)];
+  return (Math.max(...values) + 0.05) / (Math.min(...values) + 0.05);
+}
+
 for (const width of [320, 768, 1440]) {
   test(`Дизайн: карточка, редактор и импорт при ширине ${width} px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
@@ -45,6 +68,9 @@ for (const width of [320, 768, 1440]) {
     expect(notebook.x + notebook.width).toBeLessThanOrEqual(trash.x);
     expect(trash.x + trash.width).toBeLessThanOrEqual(width);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    for (const selector of ['.editor-mode', '.editor-footer time', '.note-card p', '.note-card time', '.notes-footer']) {
+      expect(await contrast(page.locator(selector)), selector).toBeGreaterThanOrEqual(4.5);
+    }
 
     const menu = page.getByRole('button', { name: `Действия заметки: ${note.title}`, exact: true });
     await menu.focus();
@@ -74,5 +100,16 @@ for (const width of [320, 768, 1440]) {
     await page.keyboard.press('Escape');
     await expect(preview).toHaveCount(0);
     await expect(backups).toBeFocused();
+
+    await page.route('**/api/notes', route => route.request().method() === 'POST'
+      ? route.fulfill({ status: 503 })
+      : route.fallback());
+    await page.getByRole('button', { name: 'Новая заметка', exact: true }).click();
+    const title = page.getByPlaceholder('Без названия', { exact: true });
+    const body = page.getByPlaceholder('Начните писать здесь…', { exact: true });
+    for (const field of [title, body]) {
+      await expect(field).toHaveValue('');
+      expect(await contrast(field, '::placeholder')).toBeGreaterThanOrEqual(4.5);
+    }
   });
 }

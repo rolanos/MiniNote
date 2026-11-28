@@ -73,6 +73,7 @@ test('Предпросмотр отклоняет неверную версию,
     { ...backup, notebooks: backup.notebooks.filter((item: Notebook) => item.id === book.id) },
     withNote({ title: original.title.toUpperCase() }),
     withNote({ title: 'Связь повторяется', tagIds: [...original.tagIds, ...original.tagIds] }),
+    withNote({ title: 'Неверная контрольная сумма', creationFingerprint: 'invalid' }),
   ];
   for (const data of invalid) {
     expect((await request.post('/api/backups/preview', { data })).status()).toBe(400);
@@ -99,4 +100,67 @@ test('Импорт Markdown принимает BOM и CRLF, отклоняет �
   expect(notes).toHaveLength(1);
   expect(notes[0].title).toBe('Заметка 🗒');
   expect((await (await request.get(`/api/notes/${notes[0].id}`)).json()).content).toBe('- [x] Готово\n');
+});
+
+test('Строки внутри блоков Markdown остаются текстом, чекбоксы снаружи сохраняются', async ({ page, request }) => {
+  const book = await notebook(request);
+  const examples = [
+    '````md',
+    '- [ ] Пример внутри кода',
+    '```',
+    '- [x] Пример после короткой границы',
+    '````',
+    '  ~~~text',
+    '- [ ] Пример с тильдами',
+    '  ~~~~',
+  ].join('\n');
+  const trailing = '```md\n- [ ] Пример в незакрытом блоке';
+  const content = `${examples}\n- [ ] Настоящая задача\n${trailing}`;
+  await page.goto('/');
+  await page.getByRole('button', { name: book.name, exact: true }).click();
+  await page.getByLabel('Файл заметки Markdown').setInputFiles({
+    name: 'Примеры.md', mimeType: 'text/markdown', buffer: Buffer.from(`# Примеры\n\n${content}`),
+  });
+  await expect(page.getByText('Сохранено', { exact: true })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Текст заметки', exact: true })).toHaveValue(examples);
+  const code = page.getByRole('textbox', { name: 'Продолжение заметки', exact: true });
+  await expect(code).toHaveValue(trailing);
+  await expect(page.getByRole('checkbox')).toHaveCount(1);
+
+  const notes: NoteListItem[] = await (await request.get('/api/notes', { params: { notebookId: book.id } })).json();
+  expect(notes).toHaveLength(1);
+  const path = `/api/notes/${notes[0].id}`;
+  const saved = page.waitForResponse(response => new URL(response.url()).pathname === path
+    && response.request().method() === 'PUT' && response.ok());
+  await page.getByRole('checkbox', { name: 'Настоящая задача', exact: true }).check();
+  await saved;
+  expect((await (await request.get(path)).json()).content).toBe(content.replace('- [ ] Настоящая задача', '- [x] Настоящая задача'));
+
+  await code.click();
+  await code.press('End');
+  await page.getByRole('button', { name: 'Вставить чекбокс' }).click();
+  await expect(page.getByRole('textbox', { name: 'Текст пункта' })).toBeFocused();
+  await expect(code).toHaveValue(trailing);
+});
+
+test('Блокноты доступны при сбое загрузки тегов, повторный запрос возвращает фильтр', async ({ page, request }) => {
+  const book = await notebook(request);
+  const entry = await note(request, book.id, `Заметка ${randomUUID()}`);
+  const tag = { id: randomUUID(), name: 'Восстановленный тег' };
+  let tagsAvailable = false;
+  await page.route('**/api/tags', route => tagsAvailable
+    ? route.fulfill({ json: [tag] })
+    : route.fulfill({ status: 503, json: { title: 'Теги недоступны' } }));
+  await page.goto('/');
+  await expect(page.getByRole('alert')).toContainText('Не удалось загрузить теги');
+  await page.getByRole('button', { name: book.name, exact: true }).click();
+  const card = page.getByRole('button', { name: `Открыть заметку: ${entry.title}`, exact: true });
+  await expect(card).toBeVisible();
+
+  tagsAvailable = true;
+  await page.getByRole('button', { name: 'Повторить загрузку блокнотов и тегов', exact: true }).click();
+  const filter = page.getByRole('combobox', { name: 'Фильтр по тегу' });
+  await expect(filter.getByRole('option', { name: tag.name, exact: true })).toHaveCount(1);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(card).toBeVisible();
 });

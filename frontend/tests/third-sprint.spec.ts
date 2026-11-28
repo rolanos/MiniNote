@@ -73,7 +73,17 @@ test('US-11–US-14: копия, проверка файла, отмена и п
   test.skip(process.env.E2E_ALLOW_WORKSPACE_REPLACEMENT !== '1', 'Восстановление выполняется только на отдельной тестовой базе.');
   const marker = randomUUID();
   const notebook: Notebook = await (await request.post('/api/notebooks', { data: { name: `Копия ${marker}` } })).json();
-  const first = await seed(request, `Первая ${marker}`, '- [x] Выполнено', notebook.id);
+  const creation = {
+    headers: { 'Idempotency-Key': randomUUID() },
+    data: { title: `Первая ${marker}`, content: '- [ ] Черновик', notebookId: notebook.id },
+  };
+  const created = await request.post('/api/notes', creation);
+  expect(created.status()).toBe(201);
+  const first: Note = await created.json();
+  const edited = await request.put(`/api/notes/${first.id}`, {
+    data: { version: first.version, title: first.title, content: '- [x] Выполнено' },
+  });
+  expect(edited.ok()).toBeTruthy();
   const second = await seed(request, `Корзина ${marker}`, '- [ ] Открыто', notebook.id);
   const third = await seed(request, `Третья ${marker}`, '', notebook.id);
   const tagged: Note = await (await request.patch(`/api/notes/${second.id}/organization`, {
@@ -133,4 +143,14 @@ test('US-11–US-14: копия, проверка файла, отмена и п
   expect((await request.put(`/api/notes/${first.id}`, {
     data: { version: first.version, title: first.title, content: 'Устаревший черновик' },
   })).status()).toBe(409);
+
+  const replay = await request.post('/api/notes', creation);
+  expect(replay.status()).toBe(200);
+  expect(await replay.json()).toMatchObject({ id: first.id, content: '- [x] Выполнено' });
+  expect(await snapshot()).toEqual(backup);
+
+  const legacy = structuredClone(backup);
+  for (const entry of legacy.notes) delete entry.creationFingerprint;
+  expect((await request.post('/api/backups/import', { data: legacy })).status()).toBe(204);
+  expect(await snapshot()).toEqual(legacy);
 });

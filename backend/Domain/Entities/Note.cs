@@ -24,7 +24,7 @@ public sealed class Note
     private Note() { }
 
     internal static Note FromBackup(Guid id, string title, string content, DateTime createdAt, DateTime? deletedAt,
-        int? sortPosition, long version, Notebook notebook, IEnumerable<Tag> tags)
+        int? sortPosition, long version, Notebook notebook, IEnumerable<Tag> tags, string? creationFingerprint)
     {
         var note = Create(id, title, content, createdAt, notebook.Id);
         note.MoveTo(notebook);
@@ -32,6 +32,7 @@ public sealed class Note
         note.SortPosition = sortPosition;
         note.Version = version;
         note.Tags.AddRange(tags);
+        note.RememberCreationFingerprint(creationFingerprint);
         return note;
     }
 

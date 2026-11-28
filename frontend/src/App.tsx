@@ -20,7 +20,8 @@ export function App() {
   const [tagId, setTagId] = useState('');
   const [notebooks, setNotebooks] = useState<Notebook[]>([]);
   const [tags, setTags] = useState<Tag[]>([]);
-  const [catalogError, setCatalogError] = useState('');
+  const [notebooksError, setNotebooksError] = useState('');
+  const [tagsError, setTagsError] = useState('');
   const [catalogRevision, setCatalogRevision] = useState(0);
   const [move, setMove] = useState<NoteMove | null>(null);
   const [moveStatus, setMoveStatus] = useState('');
@@ -48,16 +49,24 @@ export function App() {
 
   useEffect(() => {
     const controller = new AbortController();
-    setCatalogError('');
-    Promise.all([listNotebooks(controller.signal), listTags(controller.signal)])
-      .then(([nextNotebooks, nextTags]) => {
+    setNotebooksError('');
+    setTagsError('');
+    listNotebooks(controller.signal)
+      .then(nextNotebooks => {
         if (controller.signal.aborted) return;
         setNotebooks(current => Array.from(new Map([...nextNotebooks, ...current].map(item => [item.id, item])).values()));
+      })
+      .catch(cause => {
+        if (!controller.signal.aborted) setNotebooksError(errorMessage(cause));
+      });
+    listTags(controller.signal)
+      .then(nextTags => {
+        if (controller.signal.aborted) return;
         setTags(nextTags);
         setTagId(current => nextTags.some(tag => tag.id === current) ? current : '');
       })
       .catch(cause => {
-        if (!controller.signal.aborted) setCatalogError(errorMessage(cause));
+        if (!controller.signal.aborted) setTagsError(errorMessage(cause));
       });
     return () => controller.abort();
   }, [catalogRevision]);
@@ -230,8 +239,11 @@ export function App() {
           />
         </section>
       </main>
-      {catalogError && <div className="catalog-error" role="alert">
-        <span>{catalogError}</span>
+      {(notebooksError || tagsError) && <div className="catalog-error" role="alert">
+        <div>
+          {notebooksError && <div>Не удалось загрузить блокноты. {notebooksError}</div>}
+          {tagsError && <div>Не удалось загрузить теги. {tagsError}</div>}
+        </div>
         <button type="button" className="text-button" onClick={refreshCatalog}>
           Повторить загрузку блокнотов и тегов
         </button>
