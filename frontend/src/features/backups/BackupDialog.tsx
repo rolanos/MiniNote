@@ -86,6 +86,7 @@ export function BackupDialog({ onClose, saveChanges, onImported }: {
 
   function close() {
     if (busy) return;
+    dialog.current?.close();
     if (step.kind === 'done') onImported();
     else onClose();
   }
