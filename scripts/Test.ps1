@@ -12,6 +12,7 @@ $previousBackendPort = $env:BACKEND_PORT
 $previousBaseUrl = $env:E2E_BASE_URL
 $previousPostgresPort = $env:POSTGRES_PORT
 $previousApiUrl = $env:E2E_API_URL
+$previousReplacement = $env:E2E_ALLOW_WORKSPACE_REPLACEMENT
 $composeFile = Join-Path $workspacePath 'docker-compose.yaml'
 $env:FRONTEND_PORT = "$FrontendPort"
 $env:BACKEND_PORT = "$BackendPort"
@@ -19,6 +20,7 @@ $env:POSTGRES_PORT = "$PostgresPort"
 $env:E2E_BASE_URL = "http://127.0.0.1:$FrontendPort"
 $apiUrl = "http://127.0.0.1:$BackendPort"
 $env:E2E_API_URL = $apiUrl
+$env:E2E_ALLOW_WORKSPACE_REPLACEMENT = '1'
 
 function Assert-Command([string]$Description) {
     if ($LASTEXITCODE -ne 0) { throw "$Description failed (exit $LASTEXITCODE)." }
@@ -86,5 +88,6 @@ try {
     $env:E2E_BASE_URL = $previousBaseUrl
     $env:POSTGRES_PORT = $previousPostgresPort
     $env:E2E_API_URL = $previousApiUrl
+    $env:E2E_ALLOW_WORKSPACE_REPLACEMENT = $previousReplacement
     Pop-Location
 }

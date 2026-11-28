@@ -14,6 +14,9 @@ public sealed class Notebook
 
     private Notebook() { }
 
+    internal static Notebook FromBackup(Guid id, string name, int? sortPosition) =>
+        new() { Id = id, Name = name, SortPosition = sortPosition };
+
     public static Notebook Create(string? name)
     {
         var trimmed = name?.Trim();

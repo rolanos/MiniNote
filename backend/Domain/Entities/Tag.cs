@@ -11,11 +11,14 @@ public sealed class Tag
 
     private Tag() { }
 
+    internal static Tag FromBackup(Guid id, string name) =>
+        new() { Id = id, Name = name, NormalizedName = name.ToUpperInvariant() };
+
     public static Tag Create(string? name)
     {
         var trimmed = name?.Trim();
         if (string.IsNullOrEmpty(trimmed) || trimmed.Length > MaxNameLength)
             throw new DomainValidationException("tagName", "Укажите название тега длиной от 1 до 100 символов.");
-        return new Tag { Id = Guid.NewGuid(), Name = trimmed, NormalizedName = trimmed.ToUpperInvariant() };
+        return FromBackup(Guid.NewGuid(), trimmed);
     }
 }

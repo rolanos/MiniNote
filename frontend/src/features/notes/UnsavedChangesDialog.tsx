@@ -16,7 +16,7 @@ export function UnsavedChangesDialog({ onSave, onDiscard, onCancel }: UnsavedCha
   }, []);
 
   return (
-    <dialog ref={dialog} className="unsaved-dialog" aria-labelledby="unsaved-title"
+    <dialog ref={dialog} className="app-dialog unsaved-dialog" aria-labelledby="unsaved-title"
       onCancel={event => { event.preventDefault(); onCancel(); }}>
       <h2 id="unsaved-title">Не удалось сохранить изменения</h2>
       <p>{onSave

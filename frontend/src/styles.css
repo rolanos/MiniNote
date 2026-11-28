@@ -73,7 +73,12 @@ button svg, .section-title svg { flex-shrink: 0; }
 .control:focus-visible { outline-offset: 2px; }
 .notes-list { flex: 1; margin-top: 16px; }
 .notes-list ul { padding: 0; margin: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; }
-.note-card { display: flex; gap: 12px; padding: 18px 14px; border: 1px solid #e0e5e6; border-radius: 10px; background: #fff; width: 100%; text-align: left; color: inherit; }
+.note-card { display: flex; gap: 12px; padding: 18px 44px 18px 14px; border: 1px solid #e0e5e6; border-radius: 10px; background: #fff; width: 100%; text-align: left; color: inherit; }
+.note-row { position: relative; }
+.note-card-actions { position: absolute; top: 9px; right: 8px; }
+.card-actions-trigger { display: grid; place-items: center; width: 33px; height: 33px; border: 0; border-radius: 8px; background: transparent; color: #58716b; }
+.card-actions-trigger:hover, .card-actions-trigger[aria-expanded=true] { background: #e5f4ee; color: var(--teal-dark); }
+.card-actions-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 2; padding: 5px 10px; background: #fff; border: 1px solid var(--line); border-radius: 9px; box-shadow: 0 5px 16px #203f351d; white-space: nowrap; }
 .note-card:hover:not(:disabled) { border-color: #88bfb2; }
 :is(.note-card, .notebook-link)[draggable=true] { cursor: grab; user-select: none; }
 :is(.note-card, .notebook-link)[draggable=true]:active { cursor: grabbing; }
@@ -180,10 +185,29 @@ textarea.inline-task-text { min-height: 32px; resize: vertical; border-color: va
 .editor-message { display: flex; flex-direction: column; gap: 12px; align-items: center; justify-content: center; padding: 35px; width: 100%; color: #7b878b; font-size: 14px; }
 .button-secondary { background: #f2f6f5; border-color: #e1e9e6; color: #3e5c54; }
 .button-secondary:hover { background: #e8efed; }
-.unsaved-dialog { border: 1px solid var(--line); border-radius: 14px; max-width: 560px; width: calc(100% - 32px); padding: 28px; color: #202a2e; box-shadow: 0 15px 80px #183c3326; }
-.unsaved-dialog::backdrop { background: #182e2855; }
-.unsaved-dialog h2 { margin: 0 0 12px; font-size: 22px; }
-.unsaved-dialog p { color: #75817f; font-size: 14px; line-height: 1.8; margin-bottom: 24px; }
+.app-dialog { border: 1px solid var(--line); border-radius: 14px; max-width: 560px; width: calc(100% - 32px); padding: 28px; color: #202a2e; box-shadow: 0 15px 80px #183c3326; }
+.app-dialog::backdrop { background: #182e2855; }
+.app-dialog h2 { margin: 0 0 12px; font-size: 22px; }
+.app-dialog p { color: #586762; font-size: 14px; line-height: 1.6; }
+.unsaved-dialog p { color: #75817f; line-height: 1.8; margin-bottom: 24px; }
+.sidebar-backups { margin-top: auto; padding-top: 22px; }
+.sidebar-backups .notebook-link { width: 100%; }
+.backup-dialog h2:focus { outline: none; }
+.backup-download-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 0 18px; }
+.backup-download-row p, .backup-dropzone p { margin: 5px 0 0; }
+.backup-dropzone { display: grid; justify-items: center; gap: 8px; padding: 22px 16px; border: 1px dashed #87b8a9; border-radius: 12px; background: #f4fbf8; text-align: center; }
+.backup-dropzone svg { color: var(--teal); }
+.backup-dropzone .button { margin-top: 6px; }
+.backup-actions { margin-top: 18px; }
+.backup-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(86px, 1fr)); gap: 8px; margin: 12px 0; }
+.backup-stats div { padding: 10px; background: #edf8f3; border-radius: 8px; }
+.backup-stats dt { color: #4b6e62; font-size: 12px; }
+.backup-stats dd { margin: 3px 0 0; font-size: 20px; font-weight: 650; }
+.backup-filename, .backup-warning { overflow-wrap: anywhere; }
+.backup-dialog .backup-warning, .backup-dialog .backup-error { padding: 10px 13px; border-radius: 8px; background: #fff2eb; color: #88442e; }
+.backup-dialog .backup-status { color: var(--teal-dark); }
+.backup-replace { background: #99523e; color: #fff; }
+.backup-replace:hover:not(:disabled) { background: #843e2c; }
 .dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 9px; }
 .save-error { display: flex; gap: 12px; color: #91523f; background: #fff5ed; border: 1px solid #f4dfcb; padding: 15px; border-radius: 9px; margin-bottom: 16px; font-size: 12px; line-height: 1.6; }
 .save-error > svg { flex-shrink: 0; }

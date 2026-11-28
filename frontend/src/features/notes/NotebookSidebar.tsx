@@ -8,7 +8,7 @@ export type NoteView = { kind: 'active'; notebookId?: string } | { kind: 'trash'
 export type NoteMove = Pick<NoteListItem, 'id' | 'notebookId'>;
 
 export function NotebookSidebar({ notebooks, view, onSelect, onCreated, disabled,
-  move, onMove, moveStatus, onReorder }: {
+  move, onMove, moveStatus, onReorder, onBackups }: {
   notebooks: Notebook[];
   view: NoteView;
   onSelect: (view: NoteView) => void;
@@ -18,6 +18,7 @@ export function NotebookSidebar({ notebooks, view, onSelect, onCreated, disabled
   onMove: (notebook: Notebook) => void;
   moveStatus: string;
   onReorder?: Reorder;
+  onBackups: () => void;
 }) {
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
@@ -118,6 +119,11 @@ export function NotebookSidebar({ notebooks, view, onSelect, onCreated, disabled
           <Icon name="plus" size={17} />Новый блокнот
         </button>
       )}
+      <div className="sidebar-backups">
+        <button type="button" className="notebook-link" disabled={disabled || pending} onClick={onBackups}>
+          <Icon name="backup" size={19} /><span>Резервные копии</span>
+        </button>
+      </div>
     </aside>
   );
 }

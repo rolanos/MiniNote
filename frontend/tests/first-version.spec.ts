@@ -573,6 +573,7 @@ test('API: валидация чек-листа, пустого заголовк
   expect((await request.get(`/api/notes/${randomUUID()}`)).status()).toBe(404);
   const schema = await (await request.get(`${process.env.E2E_API_URL || 'http://127.0.0.1:5080'}/openapi/v1.json`)).json();
   expect(Object.keys(schema.paths).sort()).toEqual([
+    '/api/backups', '/api/backups/import', '/api/backups/preview',
     '/api/notebooks', '/api/notebooks/{id}/position', '/api/notes', '/api/notes/{id}',
     '/api/notes/{id}/organization', '/api/notes/{id}/position', '/api/notes/{id}/restore',
     '/api/notes/{id}/trash', '/api/tags',

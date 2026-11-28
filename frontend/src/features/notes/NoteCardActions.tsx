@@ -1,0 +1,48 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import { Icon } from '../../components/Icon';
+
+export function NoteCardActions({ title, disabled, onDownload }: {
+  title: string;
+  disabled: boolean;
+  onDownload: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const container = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const action = useRef<HTMLButtonElement>(null);
+  const id = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    action.current?.focus();
+    const closeOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !container.current?.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    return () => document.removeEventListener('pointerdown', closeOutside);
+  }, [open]);
+
+  function close() {
+    setOpen(false);
+    trigger.current?.focus();
+  }
+
+  return (
+    <div ref={container} className="note-card-actions" onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    }} onKeyDown={event => {
+      if (event.key === 'Escape' && open) { event.stopPropagation(); close(); }
+    }}>
+      <button ref={trigger} type="button" className="card-actions-trigger" disabled={disabled}
+        aria-label={`Действия заметки: ${title}`} aria-expanded={open} aria-controls={open ? id : undefined}
+        onClick={() => setOpen(current => !current)}>
+        <Icon name="more" size={19} />
+      </button>
+      {open && <div className="card-actions-menu" id={id}>
+        <button ref={action} type="button" className="text-button" disabled={disabled} onClick={() => { close(); onDownload(); }}>
+          <Icon name="download" size={17} />Скачать Markdown
+        </button>
+      </div>}
+    </div>
+  );
+}

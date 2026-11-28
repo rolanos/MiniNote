@@ -13,6 +13,7 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException("ConnectionStrings:Notes is required."),
             postgres => postgres.EnableRetryOnFailure(3)));
         services.AddScoped<INoteRepository, NoteRepository>();
+        services.AddScoped<WorkspaceBackups>();
         return services;
     }
 }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { listNotebooks, listTags, organizeNote, reorderItem, setNoteInTrash, type Notebook, type OrganizationChange, type Tag } from './api/notes';
+import { getNote, listNotebooks, listTags, organizeNote, reorderItem, setNoteInTrash, type Notebook, type OrganizationChange, type Tag } from './api/notes';
 import { Icon } from './components/Icon';
+import { BackupDialog } from './features/backups/BackupDialog';
 import { NoteEditor } from './features/notes/NoteEditor';
 import { NoteOrganization } from './features/notes/NoteOrganization';
 import { NotebookSidebar, type NoteMove, type NoteView } from './features/notes/NotebookSidebar';
@@ -10,6 +11,7 @@ import { useNotes } from './features/notes/useNotes';
 import { noteDragType } from './features/notes/useReorderDrop';
 import { UnsavedChangesDialog } from './features/notes/UnsavedChangesDialog';
 import { errorMessage } from './utils/errors';
+import { downloadMarkdown } from './utils/download';
 
 export function App() {
   const [view, setView] = useState<NoteView>({ kind: 'active' });
@@ -23,6 +25,8 @@ export function App() {
   const [moveStatus, setMoveStatus] = useState('');
   const [reordering, setReordering] = useState(false);
   const [reorderError, setReorderError] = useState('');
+  const [backupsOpen, setBackupsOpen] = useState(false);
+  const [downloadError, setDownloadError] = useState('');
   const trash = view.kind === 'trash';
   const notebookId = view.kind === 'active' ? view.notebookId : undefined;
   const search = query.trim();
@@ -86,6 +90,17 @@ export function App() {
     if (saved) refreshCatalog();
   }
 
+  async function downloadNote(id: string) {
+    setDownloadError('');
+    try {
+      if (id === currentNoteId && !await editor.submit())
+        throw new Error('Перед скачиванием нужно сохранить изменения заметки.');
+      downloadMarkdown(await getNote(id));
+    } catch (cause) {
+      setDownloadError(errorMessage(cause));
+    }
+  }
+
   function refreshCatalog() {
     setCatalogRevision(current => current + 1);
   }
@@ -121,10 +136,12 @@ export function App() {
       </header>
       {editor.organizationError && <div className="catalog-error" role="alert">{editor.organizationError}</div>}
       {reorderError && <div className="catalog-error" role="alert">{reorderError}</div>}
+      {downloadError && <div className="catalog-error" role="alert">{downloadError}</div>}
 
       <main className="workspace">
         <NotebookSidebar notebooks={notebooks} view={view} disabled={editor.organizing} onSelect={selectView}
           move={move} onMove={notebook => void moveNote(notebook)} moveStatus={moveStatus}
+          onBackups={() => setBackupsOpen(true)}
           onReorder={!reordering ? (id, targetId, before) => void reorder('notebooks', id, targetId, before) : undefined}
           onCreated={notebook => {
             setNotebooks(current => [...current.filter(item => item.id !== notebook.id), notebook]);
@@ -138,6 +155,7 @@ export function App() {
           currentNoteId={currentNoteId}
           onCreate={start}
           onReload={reload}
+          onDownload={id => void downloadNote(id)}
           onSelect={id => {
             setMove(null);
             editor.select(id);
@@ -195,6 +213,8 @@ export function App() {
         onDiscard={editor.discardAndNavigate}
         onCancel={editor.cancelNavigation}
       />}
+      {backupsOpen && <BackupDialog saveChanges={editor.submit} onClose={() => setBackupsOpen(false)}
+        onImported={() => window.location.reload()} />}
       <div className="visually-hidden" role="status" aria-live="polite">{announcement}</div>
     </div>
   );

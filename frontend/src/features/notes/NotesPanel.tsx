@@ -3,6 +3,7 @@ import type { NoteListItem, Tag } from '../../api/notes';
 import { Icon } from '../../components/Icon';
 import { formatDate, formatNoteCount } from '../../utils/format';
 import { noteDragType, useReorderDrop, type Reorder } from './useReorderDrop';
+import { NoteCardActions } from './NoteCardActions';
 
 interface NotesPanelProps {
   notes: NoteListItem[];
@@ -12,6 +13,7 @@ interface NotesPanelProps {
   onCreate: () => void;
   onReload: () => void;
   onSelect: (id: string) => void;
+  onDownload: (id: string) => void;
   trash: boolean;
   query: string;
   tagId: string;
@@ -25,7 +27,7 @@ interface NotesPanelProps {
   onDragEnd: () => void;
 }
 
-export function NotesPanel({ notes, loading, error, currentNoteId, onCreate, onReload, onSelect,
+export function NotesPanel({ notes, loading, error, currentNoteId, onCreate, onReload, onSelect, onDownload,
   trash, query, tagId, tags, onQuery, onTag, disabled, canDrag, onReorder, onDragStart, onDragEnd }: NotesPanelProps) {
   const empty = notes.length === 0;
   const filtered = Boolean(query.trim() || tagId);
@@ -86,7 +88,7 @@ export function NotesPanel({ notes, loading, error, currentNoteId, onCreate, onR
         {!empty && (
           <ul>
             {notes.map(note => (
-              <li key={note.id} {...reorder.dropProps(note.id)}>
+              <li key={note.id} className="note-row" {...reorder.dropProps(note.id)}>
                 <button
                   type="button"
                   className={`note-card ${note.id === currentNoteId ? 'is-current' : ''}`}
@@ -106,6 +108,7 @@ export function NotesPanel({ notes, loading, error, currentNoteId, onCreate, onR
                       <time dateTime={note.createdAt}>{formatDate(note.createdAt)}</time></div>
                   </div>
                 </button>
+                <NoteCardActions title={note.title} disabled={disabled} onDownload={() => onDownload(note.id)} />
               </li>
             ))}
           </ul>

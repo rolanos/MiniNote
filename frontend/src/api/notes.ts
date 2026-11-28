@@ -1,3 +1,7 @@
+import { fetchApi } from './http';
+
+export { ApiError } from './http';
+
 export interface NoteListItem {
   id: string;
   title: string;
@@ -40,21 +44,8 @@ export interface NoteDraft {
   content: string;
 }
 
-export class ApiError extends Error {
-  constructor(public readonly status: number, message: string) {
-    super(message);
-  }
-}
-
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const timeout = AbortSignal.timeout(20_000);
-  const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
-  const response = await fetch(path, { ...options, signal });
-  if (!response.ok) {
-    const problem = await response.json().catch(() => null) as { title?: string; errors?: Record<string, string[]> } | null;
-    const validation = problem?.errors ? Object.values(problem.errors).flat().join(' ') : undefined;
-    throw new ApiError(response.status, validation || problem?.title || `Сервер вернул ошибку ${response.status}.`);
-  }
+  const response = await fetchApi(path, options);
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }

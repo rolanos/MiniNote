@@ -23,6 +23,18 @@ public sealed class Note
 
     private Note() { }
 
+    internal static Note FromBackup(Guid id, string title, string content, DateTime createdAt, DateTime? deletedAt,
+        int? sortPosition, long version, Notebook notebook, IEnumerable<Tag> tags)
+    {
+        var note = Create(id, title, content, createdAt, notebook.Id);
+        note.MoveTo(notebook);
+        note.DeletedAt = deletedAt;
+        note.SortPosition = sortPosition;
+        note.Version = version;
+        note.Tags.AddRange(tags);
+        return note;
+    }
+
     public static Note Create(Guid id, string? title, string? content, DateTime utcNow, Guid notebookId)
     {
         if (id == Guid.Empty)
