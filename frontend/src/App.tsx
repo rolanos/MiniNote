@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { getNote, listNotebooks, listTags, organizeNote, reorderItem, setNoteInTrash, type Notebook, type OrganizationChange, type Tag } from './api/notes';
 import { Icon } from './components/Icon';
 import { BackupDialog } from './features/backups/BackupDialog';
@@ -12,6 +12,7 @@ import { noteDragType } from './features/notes/useReorderDrop';
 import { UnsavedChangesDialog } from './features/notes/UnsavedChangesDialog';
 import { errorMessage } from './utils/errors';
 import { downloadMarkdown } from './utils/download';
+import { readMarkdown } from './utils/importMarkdown';
 
 export function App() {
   const [view, setView] = useState<NoteView>({ kind: 'active' });
@@ -27,6 +28,9 @@ export function App() {
   const [reorderError, setReorderError] = useState('');
   const [backupsOpen, setBackupsOpen] = useState(false);
   const [downloadError, setDownloadError] = useState('');
+  const [importError, setImportError] = useState('');
+  const [readingMarkdown, setReadingMarkdown] = useState(false);
+  const markdownInput = useRef<HTMLInputElement>(null);
   const trash = view.kind === 'trash';
   const notebookId = view.kind === 'active' ? view.notebookId : undefined;
   const search = query.trim();
@@ -40,6 +44,7 @@ export function App() {
   const canReorderNotes = !trash && !error && !editor.organizing && !reordering && notes.length > 1;
   const canDragNote = !trash && !editor.organizing && !reordering && editor.state.status !== 'loading'
     && (canReorderNotes || notebooks.length > 1);
+  const createDisabled = trash || editor.organizing || readingMarkdown || (editor.state.status === 'saving' && !editor.state.note);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -68,6 +73,20 @@ export function App() {
     setMove(null);
     editor.start(notebookId);
   };
+
+  async function importMarkdown(file: File) {
+    setImportError('');
+    setReadingMarkdown(true);
+    try {
+      const draft = await readMarkdown(file);
+      setMove(null);
+      editor.start(notebookId, draft);
+    } catch (cause) {
+      setImportError(errorMessage(cause));
+    } finally {
+      setReadingMarkdown(false);
+    }
+  }
 
   async function moveNote(notebook: Notebook) {
     if (!move || notebook.id === move.notebookId || trash) return;
@@ -126,17 +145,26 @@ export function App() {
           <span className="brand-mark"><span /><span /><span /></span>
           <span>Мини-Evernote</span>
         </a>
-        <button
-          className="button button-primary new-note"
-          onClick={start}
-          disabled={trash || editor.organizing || (editor.state.status === 'saving' && !editor.state.note)}
-        >
-          <Icon name="plus" size={21} /> Новая заметка
-        </button>
+        <div className="header-note-actions">
+          <input ref={markdownInput} type="file" accept=".md,text/markdown" hidden aria-label="Файл заметки Markdown"
+            disabled={createDisabled} onChange={event => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              if (file) void importMarkdown(file);
+            }} />
+          <button type="button" className="button button-secondary import-note" disabled={createDisabled}
+            title="Импорт заметки" onClick={() => { setImportError(''); markdownInput.current?.click(); }}>
+            <Icon name="upload" size={19} /> Импорт заметки
+          </button>
+          <button className="button button-primary new-note" onClick={start} disabled={createDisabled}>
+            <Icon name="plus" size={21} /> Новая заметка
+          </button>
+        </div>
       </header>
       {editor.organizationError && <div className="catalog-error" role="alert">{editor.organizationError}</div>}
       {reorderError && <div className="catalog-error" role="alert">{reorderError}</div>}
       {downloadError && <div className="catalog-error" role="alert">{downloadError}</div>}
+      {importError && <div className="catalog-error" role="alert">{importError}</div>}
 
       <main className="workspace">
         <NotebookSidebar notebooks={notebooks} view={view} disabled={editor.organizing} onSelect={selectView}

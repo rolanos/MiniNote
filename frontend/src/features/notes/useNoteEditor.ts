@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiError, createNote, getNote, updateNote, type Note, type NoteDraft } from '../../api/notes';
 import { errorMessage } from '../../utils/errors';
 
-type EditableNote = { requestId: string; draft: NoteDraft; note: Note | null; notebookId?: string };
+type EditableNote = { requestId: string; draft: NoteDraft; note: Note | null; notebookId?: string; initialDraft?: NoteDraft };
 type UpdateAttempt = { id: string; version: number; draft: NoteDraft };
 type VersionConflict = { status: 'conflict'; error: string } & EditableNote;
-type Destination = { kind: 'new'; notebookId?: string } | { kind: 'note'; id: string }
+type Destination = { kind: 'new'; notebookId?: string; draft?: NoteDraft } | { kind: 'note'; id: string }
   | { kind: 'view'; change: () => void };
 export type EditorState =
   | { status: 'empty' }
@@ -57,12 +57,12 @@ export function useNoteEditor(onSaved: (note: Note) => void) {
     const snapshot = current.current;
     if (!('draft' in snapshot) || snapshot.status === 'conflict' || snapshot.note?.deletedAt) return Promise.resolve(null);
     if (!hasDraftChanges(snapshot) && snapshot.status !== 'failed') return Promise.resolve(snapshot.note);
-    // Always retry creation with the same empty payload, even if input has advanced.
+    // Always retry creation with the original payload, even if input has advanced.
     // Once creation is confirmed, current input is saved with PUT on the same ID.
     const update = snapshot.note && (retryUpdate.current ?? {
       id: snapshot.note.id, version: snapshot.note.version, draft: snapshot.draft,
     });
-    const submitted = update?.draft ?? emptyDraft();
+    const submitted = update?.draft ?? snapshot.initialDraft ?? emptyDraft();
     commit({ ...snapshot, status: 'saving' });
     const operation = (async () => {
       try {
@@ -126,7 +126,8 @@ export function useNoteEditor(onSaved: (note: Note) => void) {
       return;
     }
     if (destination.kind === 'new') {
-      commit({ status: 'ready', note: null, requestId: crypto.randomUUID(), draft: emptyDraft(), notebookId: destination.notebookId });
+      const draft = destination.draft ?? emptyDraft();
+      commit({ status: 'ready', note: null, requestId: crypto.randomUUID(), draft, initialDraft: draft, notebookId: destination.notebookId });
       await saveOnce();
       return;
     }
@@ -226,7 +227,7 @@ export function useNoteEditor(onSaved: (note: Note) => void) {
 
   return {
     state, pendingDestination, organizing, organizationError, changeOrganization,
-    start: (notebookId?: string) => { void requestNavigation({ kind: 'new', notebookId }); },
+    start: (notebookId?: string, draft?: NoteDraft) => { void requestNavigation({ kind: 'new', notebookId, draft }); },
     switchView: (change: () => void) => { void requestNavigation({ kind: 'view', change }); },
     select: (id: string) => { void requestNavigation({ kind: 'note', id }); },
     change: (field: 'title' | 'content', value: string) => editDraft(draft => ({ ...draft, [field]: value })),

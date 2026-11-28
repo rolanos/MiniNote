@@ -14,10 +14,11 @@ async function readDownload(download: Download) {
   return readFile(await download.path());
 }
 
-test('US-15: экспорт Markdown с карточки дожидается сохранения', async ({ page, request }) => {
+test('US-15: экспорт Markdown сохраняет черновик, импорт открывает копию с чек-листом', async ({ page, request }) => {
   const title = `План ${randomUUID()}`;
   const content = 'Текст заметки\n\n- [ ] Завтра\n- [x] Сегодня';
-  await seed(request, title, content);
+  const original = await seed(request, title, content);
+  const destination: Notebook = await (await request.post('/api/notebooks', { data: { name: `Импорт ${randomUUID()}` } })).json();
   await page.goto('/');
   await page.getByRole('button', { name: `Открыть заметку: ${title}`, exact: true }).click();
   await page.getByRole('textbox', { name: 'Заголовок', exact: true }).fill(`${title} обновлён`);
@@ -26,7 +27,46 @@ test('US-15: экспорт Markdown с карточки дожидается с
   await page.getByRole('button', { name: 'Скачать Markdown' }).click();
   const file = await download;
   expect(file.suggestedFilename()).toBe(`${title} обновлён.md`);
-  expect((await readDownload(file)).toString('utf8')).toBe(`# ${title} обновлён\n\n${content}\n`);
+  const bytes = await readDownload(file);
+  expect(bytes.toString('utf8')).toBe(`# ${title} обновлён\n\n${content}\n`);
+
+  await page.getByRole('button', { name: destination.name, exact: true }).click();
+  const picker = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Импорт заметки', exact: true }).click();
+  await (await picker).setFiles({ name: file.suggestedFilename(), mimeType: 'text/markdown', buffer: bytes });
+  await expect(page.getByRole('textbox', { name: 'Заголовок', exact: true })).toHaveValue(`${title} обновлён`);
+  await expect(page.getByRole('checkbox', { name: 'Сегодня' })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Завтра' })).not.toBeChecked();
+  await expect(page.getByRole('button', { name: `Открыть заметку: ${title} обновлён`, exact: true })).toBeVisible();
+  const notes = await (await request.get('/api/notes', { params: { notebookId: destination.id } })).json();
+  expect(notes).toHaveLength(1);
+  expect(notes[0].id).not.toBe(original.id);
+  expect((await (await request.get(`/api/notes/${notes[0].id}`)).json()).content).toBe(`${content}\n`);
+});
+
+test('US-15: повтор импорта использует исходный файл и сохраняет следующий ввод', async ({ page, request }) => {
+  const title = `Файл ${randomUUID()}`;
+  const created: string[] = [];
+  let first = true;
+  await page.route('**/api/notes', async route => {
+    if (route.request().method() !== 'POST') { await route.continue(); return; }
+    const response = await route.fetch();
+    created.push((await response.json()).id);
+    if (first) { first = false; await route.abort('failed'); }
+    else await route.fulfill({ response });
+  });
+  await page.goto('/');
+  await page.getByLabel('Файл заметки Markdown').setInputFiles({
+    name: `${title}.md`, mimeType: 'text/markdown', buffer: Buffer.from('Исходный текст\r\n'),
+  });
+  await expect(page.getByRole('alert')).toContainText('Не удалось подтвердить создание');
+  await expect(page.getByRole('textbox', { name: 'Заголовок', exact: true })).toHaveValue(title);
+  await page.getByRole('textbox', { name: 'Текст заметки' }).fill('Правка после импорта');
+  await page.getByRole('button', { name: 'Повторить сохранение' }).click();
+  await expect(page.getByText('Сохранено', { exact: true })).toBeVisible();
+  expect(created).toEqual([created[0], created[0]]);
+  const saved: Note = await (await request.get(`/api/notes/${created[0]}`)).json();
+  expect(saved).toMatchObject({ title, content: 'Правка после импорта', notebookName: 'Личное' });
 });
 
 test('US-11–US-14: копия, проверка файла, отмена и подтверждённая замена данных', async ({ page, request }) => {
