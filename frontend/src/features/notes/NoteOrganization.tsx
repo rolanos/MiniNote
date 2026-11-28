@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { Note, OrganizationChange, Tag } from '../../api/notes';
 import { Icon } from '../../components/Icon';
 
@@ -10,10 +10,18 @@ export function NoteOrganization({ note, tags, disabled, onChange, onRestore }: 
   onRestore: () => void;
 }) {
   const [tagName, setTagName] = useState('');
+  const [tagError, setTagError] = useState('');
+  const tagErrorId = useId();
 
   async function addTag() {
-    if (disabled || !tagName.trim()) return;
-    if (await onChange({ tagName: tagName.trim() })) setTagName('');
+    const name = tagName.trim();
+    if (disabled || !name) return;
+    if (note.tags.some(tag => tag.name.toUpperCase() === name.toUpperCase())) {
+      setTagError('Тег с таким названием уже добавлен к заметке.');
+      return;
+    }
+    setTagError('');
+    if (await onChange({ tagName: name })) setTagName('');
   }
 
   if (note.deletedAt) {
@@ -42,7 +50,12 @@ export function NoteOrganization({ note, tags, disabled, onChange, onRestore }: 
         ))}
         <div className="tag-entry">
           <input className="control" aria-label="Добавить тег" placeholder="Название тега" list="existing-tags"
-            maxLength={100} value={tagName} disabled={disabled} onChange={event => setTagName(event.target.value)}
+            maxLength={100} value={tagName} disabled={disabled}
+            aria-invalid={tagError ? true : undefined} aria-describedby={tagError ? tagErrorId : undefined}
+            onChange={event => {
+              setTagName(event.target.value);
+              setTagError('');
+            }}
             onKeyDown={event => {
               if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
                 event.preventDefault();
@@ -58,6 +71,7 @@ export function NoteOrganization({ note, tags, disabled, onChange, onRestore }: 
           </button>
         </div>
       </div>
+      {tagError && <div id={tagErrorId} className="inline-error" role="alert">{tagError}</div>}
     </div>
   );
 }
