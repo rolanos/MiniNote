@@ -32,12 +32,13 @@ public sealed class NoteRepository(NotesDbContext db) : INoteRepository
             .Select(note => new NoteListItemResponse(
                 note.Id, note.Title,
                 note.Content.Length > 160 ? note.Content.Substring(0, 160) : note.Content,
-                note.NotebookId, note.Notebook.Name, note.CreatedAt, note.SortPosition))
+                note.NotebookId, note.Notebook.Name, note.CreatedAt, note.SortPosition, note.IsPinned))
             .ToListAsync(cancellationToken);
     }
 
     private static IOrderedQueryable<Note> OrderNotes(IQueryable<Note> notes) =>
-        notes.OrderBy(note => note.SortPosition != null).ThenBy(note => note.SortPosition)
+        notes.OrderByDescending(note => note.IsPinned)
+            .ThenBy(note => note.SortPosition != null).ThenBy(note => note.SortPosition)
             .ThenByDescending(note => note.CreatedAt).ThenByDescending(note => note.Id);
 
     public Task<Note?> FindAsync(Guid id, CancellationToken cancellationToken) =>
@@ -82,6 +83,8 @@ public sealed class NoteRepository(NotesDbContext db) : INoteRepository
             var note = await WithOrganization().SingleOrDefaultAsync(value => value.Id == id, cancellationToken);
             if (note is null) return null;
             RequireActiveVersion(note, version);
+
+            if (request.IsPinned is bool pinned) note.SetPinned(pinned);
 
             if (request.NotebookId is Guid notebookId && note.NotebookId != notebookId)
             {

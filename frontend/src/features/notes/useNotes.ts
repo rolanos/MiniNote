@@ -46,8 +46,10 @@ export function useNotes(filter: NoteFilter) {
           id: note.id, title: note.title, notebookId: note.notebookId, notebookName: note.notebookName,
           preview: Array.from(note.content.slice(0, 320)).slice(0, 160).join(''), createdAt: note.createdAt,
           sortPosition: current.notes.find(existing => existing.id === note.id)?.sortPosition ?? note.sortPosition,
+          isPinned: note.isPinned,
         });
-        notes.sort((a, b) => (filter.trash ? 0 : (a.sortPosition ?? 0) - (b.sortPosition ?? 0))
+        notes.sort((a, b) => (filter.trash ? 0 : Number(b.isPinned) - Number(a.isPinned)
+          || (a.sortPosition ?? 0) - (b.sortPosition ?? 0))
           || b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
       }
       return { ...current, notes };

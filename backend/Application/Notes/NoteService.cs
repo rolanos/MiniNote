@@ -103,7 +103,7 @@ public sealed class NoteService(INoteRepository repository, TimeProvider timePro
     private static NoteResponse ToResponse(Note note) => new(
         note.Id, note.Title, note.Content, note.NotebookId, note.Notebook.Name, note.CreatedAt, note.Version,
         note.DeletedAt, note.Tags.OrderBy(tag => tag.Name).Select(tag => new TagResponse(tag.Id, tag.Name)).ToArray(),
-        note.SortPosition);
+        note.SortPosition, note.IsPinned);
 
     private static bool RequirePlacement(Guid id, ReorderRequest request)
     {

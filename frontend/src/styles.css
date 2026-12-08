@@ -231,3 +231,11 @@ textarea.inline-task-text { min-height: 32px; resize: vertical; border-color: va
 @media (min-width: 851px) {
   .sidebar { position: sticky; top: 0; align-self: start; min-height: calc(100dvh - 85px); max-height: 100dvh; overflow-y: auto; }
 }
+.pinned-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent, #237d69);
+  font-size: 11px;
+}
+.card-actions-menu { display: flex; flex-direction: column; align-items: stretch; }

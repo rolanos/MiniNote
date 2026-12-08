@@ -14,6 +14,7 @@ public sealed class Note
     public Guid NotebookId { get; private set; }
     public DateTime CreatedAt { get; private set; }
     public DateTime? DeletedAt { get; private set; }
+    public bool IsPinned { get; private set; }
     public int? SortPosition { get; private set; }
     public long Version { get; private set; }
     public string? CreationFingerprint { get; private set; }
@@ -24,12 +25,14 @@ public sealed class Note
     private Note() { }
 
     internal static Note FromBackup(Guid id, string title, string content, DateTime createdAt, DateTime? deletedAt,
-        int? sortPosition, long version, Notebook notebook, IEnumerable<Tag> tags, string? creationFingerprint)
+        int? sortPosition, long version, Notebook notebook, IEnumerable<Tag> tags, string? creationFingerprint,
+        bool isPinned = false)
     {
         var note = Create(id, title, content, createdAt, notebook.Id);
         note.MoveTo(notebook);
         note.DeletedAt = deletedAt;
         note.SortPosition = sortPosition;
+        note.IsPinned = isPinned;
         note.Version = version;
         note.Tags.AddRange(tags);
         note.RememberCreationFingerprint(creationFingerprint);
@@ -70,6 +73,8 @@ public sealed class Note
     }
 
     public void SetDeletedAt(DateTime? utcDate) => DeletedAt = utcDate;
+
+    public void SetPinned(bool pinned) => IsPinned = pinned;
 
     public void RecordSave(string? updateFingerprint)
     {

@@ -14,6 +14,7 @@ interface NotesPanelProps {
   onReload: () => void;
   onSelect: (id: string) => void;
   onDownload: (id: string) => void;
+  onPin: (id: string) => void;
   trash: boolean;
   query: string;
   tagId: string;
@@ -27,7 +28,7 @@ interface NotesPanelProps {
   onDragEnd: () => void;
 }
 
-export function NotesPanel({ notes, loading, error, currentNoteId, onCreate, onReload, onSelect, onDownload,
+export function NotesPanel({ notes, loading, error, currentNoteId, onCreate, onReload, onSelect, onDownload, onPin,
   trash, query, tagId, tags, onQuery, onTag, disabled, canDrag, onReorder, onDragStart, onDragEnd }: NotesPanelProps) {
   const empty = notes.length === 0;
   const filtered = Boolean(query.trim() || tagId);
@@ -102,13 +103,15 @@ export function NotesPanel({ notes, loading, error, currentNoteId, onCreate, onR
                 >
                   <Icon name="note" size={25} />
                   <div className="note-card-content">
+                    {note.isPinned && <span className="pinned-label"><Icon name="pin" size={13} />Закреплено</span>}
                     <h3>{note.title}</h3>
                     <p>{note.preview.trim() || 'Пустая заметка'}</p>
                     <div className="card-meta"><span>{note.notebookName}</span>
                       <time dateTime={note.createdAt}>{formatDate(note.createdAt)}</time></div>
                   </div>
                 </button>
-                <NoteCardActions title={note.title} disabled={disabled} onDownload={() => onDownload(note.id)} />
+                <NoteCardActions title={note.title} disabled={disabled} onDownload={() => onDownload(note.id)}
+                  isPinned={note.isPinned} onPin={trash ? undefined : () => onPin(note.id)} />
               </li>
             ))}
           </ul>

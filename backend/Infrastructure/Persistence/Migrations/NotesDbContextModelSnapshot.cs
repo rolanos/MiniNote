@@ -42,6 +42,9 @@ namespace MiniNote.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("IsPinned")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("LastUpdateFingerprint")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");

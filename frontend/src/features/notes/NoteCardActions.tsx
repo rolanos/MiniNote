@@ -1,10 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Icon } from '../../components/Icon';
 
-export function NoteCardActions({ title, disabled, onDownload }: {
+export function NoteCardActions({ title, disabled, onDownload, onPin, isPinned }: {
   title: string;
   disabled: boolean;
   onDownload: () => void;
+  onPin?: () => void;
+  isPinned: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
@@ -39,6 +41,9 @@ export function NoteCardActions({ title, disabled, onDownload }: {
         <Icon name="more" size={19} />
       </button>
       {open && <div className="card-actions-menu" id={id}>
+        {onPin && <button type="button" className="text-button" disabled={disabled} onClick={() => { close(); onPin(); }}>
+          <Icon name="pin" size={17} />{isPinned ? 'Открепить' : 'Закрепить'}
+        </button>}
         <button ref={action} type="button" className="text-button" disabled={disabled} onClick={() => { close(); onDownload(); }}>
           <Icon name="download" size={17} />Скачать Markdown
         </button>

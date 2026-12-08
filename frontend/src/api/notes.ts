@@ -10,6 +10,7 @@ export interface NoteListItem {
   notebookName: string;
   createdAt: string;
   sortPosition: number | null;
+  isPinned: boolean;
 }
 
 export interface Note extends Omit<NoteListItem, 'preview'> {
@@ -37,6 +38,7 @@ export interface OrganizationChange {
   notebookId?: string;
   tagName?: string;
   removeTagId?: string;
+  isPinned?: boolean;
 }
 
 export interface NoteDraft {

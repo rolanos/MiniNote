@@ -193,6 +193,7 @@ export function App() {
           onCreate={start}
           onReload={reload}
           onDownload={id => void downloadNote(id)}
+          onPin={id => void editor.changeOrganization(note => organizeNote(note, { isPinned: !note.isPinned }), false, id)}
           onSelect={id => {
             setMove(null);
             editor.select(id);
