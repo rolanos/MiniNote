@@ -1,5 +1,5 @@
-import { useRef, type DragEvent } from 'react';
-import type { NoteListItem, Tag } from '../../api/notes';
+import { useRef, useState, type DragEvent } from 'react';
+import type { NoteListItem, NoteSort, Tag } from '../../api/notes';
 import { Icon } from '../../components/Icon';
 import { formatDate, formatNoteCount } from '../../utils/format';
 import { noteDragType, useReorderDrop, type Reorder } from './useReorderDrop';
@@ -15,6 +15,8 @@ interface NotesPanelProps {
   onSelect: (id: string) => void;
   onDownload: (id: string) => void;
   onPin: (id: string) => void;
+  sort: NoteSort;
+  onSort: (sort: NoteSort) => void;
   trash: boolean;
   query: string;
   tagId: string;
@@ -29,17 +31,19 @@ interface NotesPanelProps {
 }
 
 export function NotesPanel({ notes, loading, error, currentNoteId, onCreate, onReload, onSelect, onDownload, onPin,
-  trash, query, tagId, tags, onQuery, onTag, disabled, canDrag, onReorder, onDragStart, onDragEnd }: NotesPanelProps) {
+  trash, query, tagId, tags, onQuery, onTag, disabled, canDrag, onReorder, onDragStart, onDragEnd, sort, onSort }: NotesPanelProps) {
   const empty = notes.length === 0;
   const filtered = Boolean(query.trim() || tagId);
   const dragPreview = useRef<HTMLDivElement>(null);
   const dragPreviewTitle = useRef<HTMLSpanElement>(null);
   const reorder = useReorderDrop(noteDragType, onReorder);
+  const [dragged, setDragged] = useState<NoteListItem | null>(null);
 
   function startDrag(event: DragEvent<HTMLButtonElement>, note: NoteListItem) {
     onDragStart(event, note);
     if (event.defaultPrevented) return;
     reorder.start(note.id);
+    setDragged(note);
     if (!dragPreview.current || !dragPreviewTitle.current) return;
     dragPreviewTitle.current.textContent = note.title;
     event.dataTransfer.setDragImage(dragPreview.current, 20, 21);
@@ -59,6 +63,13 @@ export function NotesPanel({ notes, loading, error, currentNoteId, onCreate, onR
             onChange={event => onTag(event.target.value)}>
             <option value="">Все теги</option>
             {tags.map(tag => <option key={tag.id} value={tag.id}>{tag.name}</option>)}
+          </select>
+          <select className="control" aria-label="Сортировка заметок" value={sort} disabled={disabled}
+            onChange={event => onSort(event.target.value as NoteSort)}>
+            <option value="manual">Ручной порядок</option>
+            <option value="title">По заголовку</option>
+            <option value="created">По дате создания</option>
+            <option value="modified">По дате изменения</option>
           </select>
         </div>
       )}
@@ -89,7 +100,7 @@ export function NotesPanel({ notes, loading, error, currentNoteId, onCreate, onR
         {!empty && (
           <ul>
             {notes.map(note => (
-              <li key={note.id} className="note-row" {...reorder.dropProps(note.id)}>
+              <li key={note.id} className="note-row" {...(dragged?.isPinned === note.isPinned ? reorder.dropProps(note.id) : {})}>
                 <button
                   type="button"
                   className={`note-card ${note.id === currentNoteId ? 'is-current' : ''}`}
@@ -98,7 +109,7 @@ export function NotesPanel({ notes, loading, error, currentNoteId, onCreate, onR
                   disabled={disabled}
                   draggable={canDrag && !disabled}
                   onDragStart={event => startDrag(event, note)}
-                  onDragEnd={() => { reorder.clear(); onDragEnd(); }}
+                  onDragEnd={() => { reorder.clear(); setDragged(null); onDragEnd(); }}
                   onClick={() => onSelect(note.id)}
                 >
                   <Icon name="note" size={25} />

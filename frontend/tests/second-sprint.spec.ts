@@ -250,7 +250,7 @@ test('US-05 и US-06: корзина переживает перезагрузк
   await expect(page.getByRole('checkbox', { name: 'Проверено' })).toBeChecked();
   await expect(page.getByRole('button', { name: `Снять тег: ${tag}` })).toBeVisible();
   const restored: Note = await (await request.get(`/api/notes/${original.id}`)).json();
-  expect(restored).toEqual({ ...original, deletedAt: null, version: original.version + 2 });
+  expect(restored).toEqual({ ...original, deletedAt: null, version: original.version + 2, updatedAt: expect.any(String) });
   expect(await (await request.get(`/api/notes/${untouched.id}`)).json()).toEqual(untouched);
 });
 

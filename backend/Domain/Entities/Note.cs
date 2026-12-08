@@ -13,6 +13,7 @@ public sealed class Note
     public string Content { get; private set; } = string.Empty;
     public Guid NotebookId { get; private set; }
     public DateTime CreatedAt { get; private set; }
+    public DateTime UpdatedAt { get; private set; }
     public DateTime? DeletedAt { get; private set; }
     public bool IsPinned { get; private set; }
     public int? SortPosition { get; private set; }
@@ -26,13 +27,14 @@ public sealed class Note
 
     internal static Note FromBackup(Guid id, string title, string content, DateTime createdAt, DateTime? deletedAt,
         int? sortPosition, long version, Notebook notebook, IEnumerable<Tag> tags, string? creationFingerprint,
-        bool isPinned = false)
+        bool isPinned = false, DateTime? updatedAt = null)
     {
         var note = Create(id, title, content, createdAt, notebook.Id);
         note.MoveTo(notebook);
         note.DeletedAt = deletedAt;
         note.SortPosition = sortPosition;
         note.IsPinned = isPinned;
+        note.UpdatedAt = updatedAt ?? note.CreatedAt;
         note.Version = version;
         note.Tags.AddRange(tags);
         note.RememberCreationFingerprint(creationFingerprint);
@@ -47,7 +49,8 @@ public sealed class Note
         {
             Id = id,
             NotebookId = notebookId,
-            CreatedAt = DateTime.SpecifyKind(utcNow, DateTimeKind.Utc)
+            CreatedAt = DateTime.SpecifyKind(utcNow, DateTimeKind.Utc),
+            UpdatedAt = DateTime.SpecifyKind(utcNow, DateTimeKind.Utc)
         };
         note.UpdateContent(title, content);
         return note;
@@ -76,9 +79,10 @@ public sealed class Note
 
     public void SetPinned(bool pinned) => IsPinned = pinned;
 
-    public void RecordSave(string? updateFingerprint)
+    public void RecordSave(string? updateFingerprint, DateTime utcNow)
     {
         Version++;
+        UpdatedAt = DateTime.SpecifyKind(utcNow, DateTimeKind.Utc);
         LastUpdateFingerprint = updateFingerprint;
     }
 

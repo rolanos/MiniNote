@@ -8,8 +8,12 @@ namespace MiniNote.Application.Notes;
 
 public sealed class NoteService(INoteRepository repository, TimeProvider timeProvider) : INoteService
 {
-    public Task<IReadOnlyList<NoteListItemResponse>> ListAsync(NoteFilter filter, CancellationToken cancellationToken) =>
-        repository.ListAsync(filter, cancellationToken);
+    public Task<IReadOnlyList<NoteListItemResponse>> ListAsync(NoteFilter filter, CancellationToken cancellationToken)
+    {
+        if (filter.Sort is not ("manual" or "title" or "created" or "modified"))
+            throw new DomainValidationException("sort", "Выберите ручной порядок, заголовок, дату создания или изменения.");
+        return repository.ListAsync(filter, cancellationToken);
+    }
 
     public async Task<NoteResponse?> GetAsync(Guid id, CancellationToken cancellationToken)
     {
@@ -103,7 +107,7 @@ public sealed class NoteService(INoteRepository repository, TimeProvider timePro
     private static NoteResponse ToResponse(Note note) => new(
         note.Id, note.Title, note.Content, note.NotebookId, note.Notebook.Name, note.CreatedAt, note.Version,
         note.DeletedAt, note.Tags.OrderBy(tag => tag.Name).Select(tag => new TagResponse(tag.Id, tag.Name)).ToArray(),
-        note.SortPosition, note.IsPinned);
+        note.SortPosition, note.IsPinned, note.UpdatedAt);
 
     private static bool RequirePlacement(Guid id, ReorderRequest request)
     {

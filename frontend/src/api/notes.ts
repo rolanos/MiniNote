@@ -9,6 +9,7 @@ export interface NoteListItem {
   notebookId: string;
   notebookName: string;
   createdAt: string;
+  updatedAt: string;
   sortPosition: number | null;
   isPinned: boolean;
 }
@@ -27,11 +28,14 @@ export interface Notebook {
 
 export type Tag = Notebook;
 
+export type NoteSort = 'manual' | 'title' | 'created' | 'modified';
+
 export interface NoteFilter {
   notebookId?: string;
   tagId?: string;
   query?: string;
   trash?: boolean;
+  sort?: NoteSort;
 }
 
 export interface OrganizationChange {
@@ -63,6 +67,7 @@ export function reorderItem(list: 'notes' | 'notebooks', id: string, targetId: s
 export function listNotes(filter: NoteFilter, signal?: AbortSignal): Promise<NoteListItem[]> {
   const params = new URLSearchParams();
   if (filter.trash) params.set('trash', 'true');
+  if (filter.sort && filter.sort !== 'manual') params.set('sort', filter.sort);
   if (filter.notebookId) params.set('notebookId', filter.notebookId);
   if (filter.tagId) params.set('tagId', filter.tagId);
   if (filter.query) params.set('query', filter.query);

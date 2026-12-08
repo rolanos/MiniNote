@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getNote, listNotebooks, listTags, organizeNote, reorderItem, setNoteInTrash, type Notebook, type OrganizationChange, type Tag } from './api/notes';
+import { getNote, listNotebooks, listTags, organizeNote, reorderItem, setNoteInTrash, type Notebook, type NoteSort, type OrganizationChange, type Tag } from './api/notes';
 import { Icon } from './components/Icon';
 import { BackupDialog } from './features/backups/BackupDialog';
 import { NoteEditor } from './features/notes/NoteEditor';
@@ -18,6 +18,12 @@ export function App() {
   const [view, setView] = useState<NoteView>({ kind: 'active' });
   const [query, setQuery] = useState('');
   const [tagId, setTagId] = useState('');
+  const [sort, setSort] = useState<NoteSort>(() => {
+    try {
+      const saved = localStorage.getItem('mininote.noteSort');
+      return saved === 'title' || saved === 'created' || saved === 'modified' ? saved : 'manual';
+    } catch { return 'manual'; }
+  });
   const [notebooks, setNotebooks] = useState<Notebook[]>([]);
   const [tags, setTags] = useState<Tag[]>([]);
   const [notebooksError, setNotebooksError] = useState('');
@@ -35,14 +41,14 @@ export function App() {
   const trash = view.kind === 'trash';
   const notebookId = view.kind === 'active' ? view.notebookId : undefined;
   const search = query.trim();
-  const filter = useMemo(() => trash ? { trash: true } : { notebookId, tagId, query: search },
-    [trash, notebookId, tagId, search]);
+  const filter = useMemo(() => trash ? { trash: true } : { notebookId, tagId, query: search, sort },
+    [trash, notebookId, tagId, search, sort]);
   const { notes, loading, error, upsert, reload } = useNotes(filter);
   const editor = useNoteEditor(upsert);
   const selectedNote = 'note' in editor.state ? editor.state.note : null;
   const currentNoteId = 'noteId' in editor.state ? editor.state.noteId : selectedNote?.id;
   const announcement = selectedNote ? `Открыта заметка «${selectedNote.title}».` : '';
-  const canReorderNotes = !trash && !error && !editor.organizing && !reordering && notes.length > 1;
+  const canReorderNotes = !trash && sort === 'manual' && !loading && !error && !editor.organizing && !reordering && notes.length > 1;
   const canDragNote = !trash && !editor.organizing && !reordering && editor.state.status !== 'loading'
     && (canReorderNotes || notebooks.length > 1);
   const createDisabled = trash || editor.organizing || readingMarkdown || (editor.state.status === 'saving' && !editor.state.note);
@@ -199,6 +205,11 @@ export function App() {
             editor.select(id);
           }}
           trash={trash}
+          sort={sort}
+          onSort={next => {
+            setSort(next);
+            try { localStorage.setItem('mininote.noteSort', next); } catch { /* Sorting also works without storage. */ }
+          }}
           query={query}
           onQuery={setQuery}
           tagId={tagId}

@@ -57,3 +57,51 @@ test('US-16: устаревшая версия не закрепляет зам�
   expect((await request.patch(url, { data: { version: note.version, isPinned: false } })).status()).toBe(409);
   expect((await (await request.get(`/api/notes/${note.id}`)).json()).isPinned).toBe(true);
 });
+
+test('US-17: режимы сортировки учитывают закрепление и сохраняют ручной порядок', async ({ page, request }) => {
+  const book = await notebook(request);
+  let a = await seed(request, book, 'Альфа');
+  const c = await seed(request, book, 'Гамма');
+  const d = await seed(request, book, 'Дельта');
+  let b = await seed(request, book, 'Бета');
+  const pin = async (note: Note): Promise<Note> => {
+    const response = await request.patch(`/api/notes/${note.id}/organization`, { data: { version: note.version, isPinned: true } });
+    expect(response.ok()).toBeTruthy();
+    return response.json();
+  };
+  a = await pin(a);
+  b = await pin(b);
+  expect((await request.patch(`/api/notes/${a.id}/position`, { data: { targetId: b.id, before: true } })).status()).toBe(204);
+  expect((await request.patch(`/api/notes/${a.id}/position`, { data: { targetId: c.id, before: true } })).status()).toBe(400);
+  expect((await request.get('/api/notes', { params: { sort: 'unknown' } })).status()).toBe(400);
+
+  await page.goto('/');
+  await view(page, book.name).click();
+  const titles = page.locator('.note-card h3');
+  const sort = page.getByLabel('Сортировка заметок');
+  await expect(titles).toHaveText([a.title, b.title, d.title, c.title]);
+  await sort.selectOption('title');
+  await expect(titles).toHaveText([a.title, b.title, c.title, d.title]);
+  await sort.selectOption('created');
+  await expect(titles).toHaveText([b.title, a.title, d.title, c.title]);
+  const edit = async (note: Note) => {
+    const response = await request.put(`/api/notes/${note.id}`, {
+      data: { version: note.version, title: note.title, content: 'Изменено' },
+    });
+    expect(response.status()).toBe(200);
+    const updated: Note = await response.json();
+    expect(updated.createdAt).toBe(note.createdAt);
+    expect(Date.parse(updated.updatedAt)).toBeGreaterThan(Date.parse(note.updatedAt));
+    return updated;
+  };
+  await edit(c);
+  await edit(a);
+  await sort.selectOption('modified');
+  await expect(titles).toHaveText([a.title, b.title, c.title, d.title]);
+  await page.reload();
+  await expect(sort).toHaveValue('modified');
+  await view(page, book.name).click();
+  await expect(titles).toHaveText([a.title, b.title, c.title, d.title]);
+  await sort.selectOption('manual');
+  await expect(titles).toHaveText([a.title, b.title, d.title, c.title]);
+});

@@ -428,7 +428,7 @@ test('API: при параллельных изменениях версии с�
   const responses = await Promise.all(writes.map(data => request.put(url, { data })));
   expect(responses.map(response => response.status()).sort()).toEqual([200, 409]);
   const winner = writes[responses.findIndex(response => response.ok())];
-  expect(await (await request.get(url)).json()).toEqual({ ...note, ...winner, version: note.version + 1 });
+  expect(await (await request.get(url)).json()).toEqual({ ...note, ...winner, version: note.version + 1, updatedAt: expect.any(String) });
 });
 
 test('API: повтор создания сверяется с исходным запросом после редактирования', async ({ request }) => {
@@ -563,7 +563,7 @@ test('API: валидация чек-листа, пустого заголовк
   const result = await request.put(`/api/notes/${first.id}`, { data: { title: ' ', content: '', checklist: items, version: first.version } });
   expect(result.status()).toBe(200);
   const updated = await result.json();
-  expect(updated).toEqual({ ...first, title, content: '- [x] Дело', version: first.version + 1 });
+  expect(updated).toEqual({ ...first, title, content: '- [x] Дело', version: first.version + 1, updatedAt: expect.any(String) });
   expect(await (await request.get(`/api/notes/${second.id}`)).json()).toEqual(second);
   for (const checklist of [[{ ...items[0], text: ' ' }], [items[0], items[0]], [{ ...items[0], text: 'а'.repeat(1001) }]]) {
     expect((await request.put(`/api/notes/${first.id}`, { data: { checklist, version: updated.version } })).status()).toBe(400);

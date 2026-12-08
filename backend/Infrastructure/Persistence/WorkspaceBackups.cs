@@ -22,7 +22,7 @@ public sealed class WorkspaceBackups(NotesDbContext db, TimeProvider clock)
                 Format = WorkspaceBackup.FormatName, Version = WorkspaceBackup.CurrentVersion, Notebooks = notebooks,
                 Tags = tags, Notes = notes.Select(n => new BackupNote(n.Id, n.NotebookId, n.Title, n.Content,
                     n.CreatedAt, n.DeletedAt, n.SortPosition, n.Tags.Select(t => t.Id).Order().ToArray(), n.CreationFingerprint,
-                    n.IsPinned)).ToArray()
+                    n.IsPinned, n.UpdatedAt)).ToArray()
             };
             await transaction.CommitAsync(token);
             return backup;
@@ -59,7 +59,7 @@ public sealed class WorkspaceBackups(NotesDbContext db, TimeProvider clock)
             db.Tags.AddRange(tags.Values);
             db.Notes.AddRange(backup.Notes.Select(n => Note.FromBackup(n.Id, n.Title, n.Content, n.CreatedAt.UtcDateTime,
                 n.DeletedAt?.UtcDateTime, n.SortPosition, version, notebooks[n.NotebookId], n.TagIds.Select(id => tags[id]),
-                n.CreationFingerprint, n.IsPinned)));
+                n.CreationFingerprint, n.IsPinned, n.UpdatedAt?.UtcDateTime)));
             await db.SaveChangesAsync(token);
             await transaction.CommitAsync(token);
         }, cancellationToken);
@@ -93,7 +93,7 @@ public sealed class WorkspaceBackups(NotesDbContext db, TimeProvider clock)
             if (note is null || note.Id == Guid.Empty || !notes.Add(note.Id) || !notebooks.Contains(note.NotebookId)
                 || !IsName(note.Title, Note.MaxTitleLength) || note.Content is null
                 || note.Content.Length > Note.MaxContentLength || note.Content.Contains('\0')
-                || note.CreatedAt == default || note.SortPosition <= 0)
+                || note.CreatedAt == default || note.UpdatedAt == default(DateTimeOffset) || note.SortPosition <= 0)
                 throw Invalid("В копии есть некорректная заметка, дубли заметок или ссылка на неизвестный блокнот.");
             if (note.TagIds is null || note.TagIds.Any(id => !tags.Contains(id))
                 || note.TagIds.Distinct().Count() != note.TagIds.Count)

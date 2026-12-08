@@ -7,7 +7,7 @@ using Npgsql;
 
 namespace MiniNote.Infrastructure.Persistence;
 
-public sealed class NoteRepository(NotesDbContext db) : INoteRepository
+public sealed class NoteRepository(NotesDbContext db, TimeProvider clock) : INoteRepository
 {
     private const string UniqueTitleIndex = "UX_Notes_NotebookId_TitleLower";
 
@@ -27,19 +27,27 @@ public sealed class NoteRepository(NotesDbContext db) : INoteRepository
         }
 
         var ordered = filter.Trash ? notes.OrderByDescending(note => note.CreatedAt).ThenByDescending(note => note.Id)
-            : OrderNotes(notes);
+            : OrderNotes(notes, filter.Sort);
         return await ordered
             .Select(note => new NoteListItemResponse(
                 note.Id, note.Title,
                 note.Content.Length > 160 ? note.Content.Substring(0, 160) : note.Content,
-                note.NotebookId, note.Notebook.Name, note.CreatedAt, note.SortPosition, note.IsPinned))
+                note.NotebookId, note.Notebook.Name, note.CreatedAt, note.SortPosition, note.IsPinned, note.UpdatedAt))
             .ToListAsync(cancellationToken);
     }
 
-    private static IOrderedQueryable<Note> OrderNotes(IQueryable<Note> notes) =>
-        notes.OrderByDescending(note => note.IsPinned)
-            .ThenBy(note => note.SortPosition != null).ThenBy(note => note.SortPosition)
-            .ThenByDescending(note => note.CreatedAt).ThenByDescending(note => note.Id);
+    private static IOrderedQueryable<Note> OrderNotes(IQueryable<Note> notes, string sort = "manual")
+    {
+        var pinned = notes.OrderByDescending(note => note.IsPinned);
+        var ordered = sort switch
+        {
+            "title" => pinned.ThenBy(note => note.Title.ToLower()),
+            "created" => pinned.ThenByDescending(note => note.CreatedAt),
+            "modified" => pinned.ThenByDescending(note => note.UpdatedAt),
+            _ => pinned.ThenBy(note => note.SortPosition != null).ThenBy(note => note.SortPosition)
+        };
+        return ordered.ThenByDescending(note => note.CreatedAt).ThenByDescending(note => note.Id);
+    }
 
     public Task<Note?> FindAsync(Guid id, CancellationToken cancellationToken) =>
         WithOrganization().AsNoTracking().SingleOrDefaultAsync(note => note.Id == id, cancellationToken);
@@ -70,7 +78,7 @@ public sealed class NoteRepository(NotesDbContext db) : INoteRepository
         var title = tracked.Title == note.Title ? note.Title : await FindAvailableTitleAsync(note, note.Title, cancellationToken);
         tracked.UpdateContent(title, note.Content);
         tracked.RememberCreationFingerprint(note.CreationFingerprint);
-        tracked.RecordSave(updateFingerprint);
+        tracked.RecordSave(updateFingerprint, clock.GetUtcNow().UtcDateTime);
         await SaveVersionedAsync(cancellationToken);
         return tracked;
     }
@@ -110,7 +118,7 @@ public sealed class NoteRepository(NotesDbContext db) : INoteRepository
             if (tagToAdd is not null && !note.Tags.Any(tag => tag.Id == tagToAdd.Id))
                 note.Tags.Add(tagToAdd);
 
-            note.RecordSave(null);
+            note.RecordSave(null, clock.GetUtcNow().UtcDateTime);
             try
             {
                 await SaveVersionedAsync(cancellationToken);
@@ -133,7 +141,7 @@ public sealed class NoteRepository(NotesDbContext db) : INoteRepository
             throw new NoteVersionConflictException();
 
         note.SetDeletedAt(deletedAt);
-        note.RecordSave(null);
+        note.RecordSave(null, clock.GetUtcNow().UtcDateTime);
         await SaveVersionedAsync(cancellationToken);
         return note;
     }
@@ -149,7 +157,7 @@ public sealed class NoteRepository(NotesDbContext db) : INoteRepository
 
     public Task<bool> ReorderNoteAsync(Guid id, Guid targetId, bool before, CancellationToken cancellationToken) =>
         ReorderAsync(id, targetId, before, OrderNotes(db.Notes.AsNoTracking())
-            .Select(note => new ReorderItem(note.Id, note.DeletedAt == null)),
+            .Select(note => new ReorderItem(note.Id, note.DeletedAt == null, note.IsPinned)),
             "LOCK TABLE \"Notes\" IN SHARE ROW EXCLUSIVE MODE",
             order => $"""
                 UPDATE "Notes" AS item SET "SortPosition" = ordered.position::int
@@ -166,7 +174,7 @@ public sealed class NoteRepository(NotesDbContext db) : INoteRepository
                 WHERE item."Id" = ordered.id AND item."SortPosition" IS DISTINCT FROM ordered.position::int
                 """, cancellationToken);
 
-    private sealed record ReorderItem(Guid Id, bool Active);
+    private sealed record ReorderItem(Guid Id, bool Active, bool? IsPinned = null);
 
     private Task<bool> ReorderAsync(Guid id, Guid targetId, bool before, IQueryable<ReorderItem> query,
         string lockCommand, Func<Guid[], FormattableString> updateCommand, CancellationToken cancellationToken) =>
@@ -178,6 +186,8 @@ public sealed class NoteRepository(NotesDbContext db) : INoteRepository
             var items = await query.ToListAsync(token);
             if (!items.Any(item => item.Id == id && item.Active) || !items.Any(item => item.Id == targetId && item.Active))
                 return false;
+            if (items.Single(item => item.Id == id).IsPinned != items.Single(item => item.Id == targetId).IsPinned)
+                throw new DomainValidationException("targetId", "Переставляйте заметки внутри одной группы закрепления.");
 
             var order = items.Select(item => item.Id).Where(itemId => itemId != id).ToList();
             var targetIndex = order.IndexOf(targetId);

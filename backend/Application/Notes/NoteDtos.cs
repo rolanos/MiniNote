@@ -8,7 +8,8 @@ public sealed record CreateNoteRequest(string? Title = null, string? Content = n
 public sealed record UpdateNoteRequest(string? Title = null, string? Content = null,
     IReadOnlyList<ChecklistItemRequest>? Checklist = null, long? Version = null);
 
-public sealed record NoteFilter(Guid? NotebookId = null, Guid? TagId = null, string? Query = null, bool Trash = false);
+public sealed record NoteFilter(Guid? NotebookId = null, Guid? TagId = null, string? Query = null, bool Trash = false,
+    string Sort = "manual");
 public sealed record ChangeOrganizationRequest(long? Version, Guid? NotebookId = null,
     Guid? TagId = null, string? TagName = null, Guid? RemoveTagId = null, bool? IsPinned = null);
 public sealed record ChangeTrashRequest(long? Version);
@@ -19,8 +20,8 @@ public sealed record TagResponse(Guid Id, string Name);
 
 public sealed record NoteResponse(
     Guid Id, string Title, string Content, Guid NotebookId, string NotebookName, DateTime CreatedAt, long Version,
-    DateTime? DeletedAt, IReadOnlyList<TagResponse> Tags, int? SortPosition, bool IsPinned);
+    DateTime? DeletedAt, IReadOnlyList<TagResponse> Tags, int? SortPosition, bool IsPinned, DateTime UpdatedAt);
 
 public sealed record NoteListItemResponse(
     Guid Id, string Title, string Preview, Guid NotebookId, string NotebookName, DateTime CreatedAt, int? SortPosition,
-    bool IsPinned);
+    bool IsPinned, DateTime UpdatedAt);
