@@ -135,3 +135,10 @@ export function setNoteArchived(note: Note, archived: boolean): Promise<Note> {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: note.version }),
   });
 }
+
+export function duplicateNote(note: Note, requestId: string): Promise<Note> {
+  return request(`/api/notes/${encodeURIComponent(note.id)}/duplicate`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': requestId },
+    body: JSON.stringify({ version: note.version }),
+  });
+}

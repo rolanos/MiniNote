@@ -234,10 +234,13 @@ public sealed class NoteRepository(NotesDbContext db, TimeProvider clock) : INot
             return (existing, false);
 
         var requestedTitle = note.Title;
+        var tagIds = note.Tags.Select(tag => tag.Id).ToArray();
         while (true)
         {
             // A retry clears tracking, so bind the note to this attempt's tracked notebook.
             note.MoveTo(await RequireNotebookAsync(note.NotebookId, cancellationToken));
+            note.Tags.Clear();
+            note.Tags.AddRange(await db.Tags.Where(tag => tagIds.Contains(tag.Id)).ToListAsync(cancellationToken));
             var title = await FindAvailableTitleAsync(note, requestedTitle, cancellationToken);
             note.UpdateContent(title, note.Content);
             db.Notes.Add(note);

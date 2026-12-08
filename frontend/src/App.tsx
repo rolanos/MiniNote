@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getNote, listNotebooks, listTags, organizeNote, reorderItem, setNoteArchived, setNoteInTrash, type Notebook, type NoteSort, type OrganizationChange, type Tag } from './api/notes';
+import { ApiError, duplicateNote, getNote, listNotebooks, listTags, organizeNote, reorderItem, setNoteArchived, setNoteInTrash, type Note, type Notebook, type NoteSort, type OrganizationChange, type Tag } from './api/notes';
 import { Icon } from './components/Icon';
 import { BackupDialog } from './features/backups/BackupDialog';
 import { NoteEditor } from './features/notes/NoteEditor';
@@ -38,6 +38,7 @@ export function App() {
   const [importError, setImportError] = useState('');
   const [readingMarkdown, setReadingMarkdown] = useState(false);
   const markdownInput = useRef<HTMLInputElement>(null);
+  const duplicateAttempts = useRef(new Map<string, { note: Note; requestId: string }>());
   const trash = view.kind === 'trash';
   const archive = view.kind === 'archive';
   const notebookId = view.kind === 'active' ? view.notebookId : undefined;
@@ -130,6 +131,21 @@ export function App() {
     if (saved) refreshCatalog();
   }
 
+  async function duplicate(id: string) {
+    await editor.changeOrganization(async note => {
+      const attempt = duplicateAttempts.current.get(id) ?? { note, requestId: crypto.randomUUID() };
+      duplicateAttempts.current.set(id, attempt);
+      try {
+        const copy = await duplicateNote(attempt.note, attempt.requestId);
+        duplicateAttempts.current.delete(id);
+        return copy;
+      } catch (cause) {
+        if (cause instanceof ApiError && cause.status < 500) duplicateAttempts.current.delete(id);
+        throw cause;
+      }
+    }, false, id);
+  }
+
   async function downloadNote(id: string) {
     setDownloadError('');
     try {
@@ -207,6 +223,7 @@ export function App() {
           onDownload={id => void downloadNote(id)}
           onPin={id => void editor.changeOrganization(note => organizeNote(note, { isPinned: !note.isPinned }), false, id)}
           onArchive={id => void toggleArchive(id)}
+          onDuplicate={id => void duplicate(id)}
           archive={archive}
           onSelect={id => {
             setMove(null);

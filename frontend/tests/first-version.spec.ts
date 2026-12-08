@@ -575,7 +575,7 @@ test('API: валидация чек-листа, пустого заголовк
   expect(Object.keys(schema.paths).sort()).toEqual([
     '/api/backups', '/api/backups/import', '/api/backups/preview',
     '/api/notebooks', '/api/notebooks/{id}/position', '/api/notes', '/api/notes/{id}',
-    '/api/notes/{id}/archive', '/api/notes/{id}/organization', '/api/notes/{id}/position', '/api/notes/{id}/restore',
+    '/api/notes/{id}/archive', '/api/notes/{id}/duplicate', '/api/notes/{id}/organization', '/api/notes/{id}/position', '/api/notes/{id}/restore',
     '/api/notes/{id}/trash', '/api/notes/{id}/unarchive', '/api/tags',
   ]);
   expect(Object.keys(schema.paths['/api/notes']).sort()).toEqual(['get', 'post']);

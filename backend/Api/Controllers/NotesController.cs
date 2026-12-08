@@ -75,6 +75,21 @@ public sealed class NotesController(INoteService notes) : ControllerBase
     public Task<ActionResult<NoteResponse>> Restore(Guid id, ChangeTrashRequest request, CancellationToken cancellationToken) =>
         SetDeleted(id, request, false, cancellationToken);
 
+    /// <summary>Создать независимую копию в том же блокноте со свободным заголовком.</summary>
+    [HttpPost("{id:guid}/duplicate")]
+    [ProducesResponseType<NoteResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<NoteResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<NoteResponse>> Duplicate(Guid id, ChangeTrashRequest request,
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey, CancellationToken cancellationToken)
+    {
+        if (!TryRequestId(idempotencyKey, out var requestId)) return ValidationProblem(ModelState);
+        var result = await notes.DuplicateAsync(id, request, requestId, cancellationToken);
+        if (result is null) return NoteNotFound();
+        return result.Value.Created ? StatusCode(StatusCodes.Status201Created, result.Value.Note) : Ok(result.Value.Note);
+    }
+
     private async Task<ActionResult<NoteResponse>> SetDeleted(
         Guid id, ChangeTrashRequest request, bool deleted, CancellationToken cancellationToken)
     {
@@ -99,14 +114,16 @@ public sealed class NotesController(INoteService notes) : ControllerBase
         [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey,
         CancellationToken cancellationToken)
     {
-        var requestId = Guid.NewGuid();
-        if (idempotencyKey is not null && (!Guid.TryParse(idempotencyKey, out requestId) || requestId == Guid.Empty))
-        {
-            ModelState.AddModelError("Idempotency-Key", "Ожидается непустой UUID.");
-            return ValidationProblem(ModelState);
-        }
-
+        if (!TryRequestId(idempotencyKey, out var requestId)) return ValidationProblem(ModelState);
         var result = await notes.CreateAsync(request, requestId, cancellationToken);
         return result.Created ? StatusCode(StatusCodes.Status201Created, result.Note) : Ok(result.Note);
+    }
+
+    private bool TryRequestId(string? key, out Guid requestId)
+    {
+        requestId = Guid.NewGuid();
+        if (key is null || (Guid.TryParse(key, out requestId) && requestId != Guid.Empty)) return true;
+        ModelState.AddModelError("Idempotency-Key", "Ожидается непустой UUID.");
+        return false;
     }
 }

@@ -187,3 +187,84 @@ test('US-16–US-18: резервная копия хранит закрепле
     expect((await request.post('/api/backups/import', { data: backup })).status()).toBe(204);
   }
 });
+
+test('US-19: дубликат сохраняет черновик, получает свободное имя и изменяется независимо', async ({ page, request }) => {
+  const book = await notebook(request);
+  const original = await seed(request, book, 'Оригинал', 'До копирования\n- [x] Выполнено\n- [ ] Сделать');
+  await seed(request, book, 'Оригинал (2)');
+  const tagged: Note = await (await request.patch(`/api/notes/${original.id}/organization`, {
+    data: { version: original.version, tagName: `Тег копии ${randomUUID()}` },
+  })).json();
+  await page.goto('/');
+  await view(page, book.name).click();
+  await card(page, original.title).click();
+  await page.getByLabel('Текст заметки', { exact: true }).fill('Сохранить перед копированием');
+  await action(page, original.title, 'Дублировать');
+  await expect(page.getByLabel('Заголовок', { exact: true })).toHaveValue('Оригинал (3)');
+  await expect(page.getByRole('checkbox', { name: 'Выполнено' })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Сделать', exact: true })).not.toBeChecked();
+  await expect(page.getByRole('button', { name: `Снять тег: ${tagged.tags[0].name}` })).toBeVisible();
+  const source: Note = await (await request.get(`/api/notes/${original.id}`)).json();
+  expect(source.content).toBe('Сохранить перед копированием\n- [x] Выполнено\n- [ ] Сделать');
+  await page.getByLabel('Текст заметки', { exact: true }).fill('Правка копии');
+  await page.getByRole('checkbox', { name: 'Выполнено' }).uncheck();
+  await page.getByRole('button', { name: `Снять тег: ${tagged.tags[0].name}` }).click();
+  await expect(page.getByRole('button', { name: `Снять тег: ${tagged.tags[0].name}` })).toHaveCount(0);
+  expect(await (await request.get(`/api/notes/${original.id}`)).json()).toEqual(source);
+  await page.reload();
+  await view(page, book.name).click();
+  await card(page, 'Оригинал (3)').click();
+  await expect(page.getByLabel('Текст заметки', { exact: true })).toHaveValue('Правка копии');
+  await expect(page.getByRole('checkbox', { name: 'Выполнено' })).not.toBeChecked();
+  await card(page, original.title).click();
+  await expect(page.getByRole('checkbox', { name: 'Выполнено' })).toBeChecked();
+});
+
+test('US-19: потеря ответа дублирования позволяет повтор без второй копии', async ({ page, request }) => {
+  const book = await notebook(request);
+  const note = await seed(request, book, 'Повтор копии', '- [x] Сохранено');
+  const copies: string[] = [];
+  await page.route('**/duplicate', async route => {
+    const response = await route.fetch();
+    expect(response.ok()).toBeTruthy();
+    copies.push((await response.json()).id);
+    if (copies.length === 1) await route.abort('failed');
+    else await route.fulfill({ response });
+  });
+  await page.goto('/');
+  await view(page, book.name).click();
+  await card(page, note.title).click();
+  await action(page, note.title, 'Дублировать');
+  await expect(page.getByRole('alert')).toBeVisible();
+  await action(page, note.title, 'Дублировать');
+  await expect(page.getByLabel('Заголовок', { exact: true })).toHaveValue('Повтор копии (2)');
+  expect(copies).toEqual([copies[0], copies[0]]);
+  expect(await (await request.get('/api/notes', { params: { notebookId: book.id } })).json()).toHaveLength(2);
+});
+
+test('US-19: параллельные копии получают уникальные заголовки и проверяют ключ запроса', async ({ request }) => {
+  const book = await notebook(request);
+  const source = await seed(request, book, 'Я'.repeat(198) + '📝', '- [x] Копия');
+  const headers = { 'Idempotency-Key': randomUUID() };
+  const data = { version: source.version };
+  const url = `/api/notes/${source.id}/duplicate`;
+  const responses = await Promise.all([
+    request.post(url, { data, headers }), request.post(url, { data, headers }),
+    request.post(url, { data }), request.post(url, { data }),
+  ]);
+  expect(responses.map(response => response.status()).sort()).toEqual([200, 201, 201, 201]);
+  const copies: Note[] = await Promise.all(responses.map(response => response.json()));
+  expect(copies[0].id).toBe(copies[1].id);
+  const distinct = [...new Map(copies.map(note => [note.id, note])).values()];
+  expect(new Set(distinct.map(note => note.title)).size).toBe(3);
+  for (const copy of distinct) {
+    expect(copy.title.length).toBeLessThanOrEqual(200);
+    expect(copy.title).not.toContain('\uFFFD');
+    expect(copy).toMatchObject({ notebookId: book.id, content: source.content, version: 0 });
+  }
+  expect((await request.post(url, { data: {} })).status()).toBe(400);
+  expect((await request.post(url, { data, headers: { 'Idempotency-Key': 'invalid' } })).status()).toBe(400);
+  expect((await request.post(`/api/notes/${randomUUID()}/duplicate`, { data })).status()).toBe(404);
+  expect((await request.post(`/api/notes/${distinct[0].id}/duplicate`, { data, headers })).status()).toBe(409);
+  expect(await (await request.get(`/api/notes/${source.id}`)).json()).toEqual(source);
+});

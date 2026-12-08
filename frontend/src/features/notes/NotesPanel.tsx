@@ -16,6 +16,7 @@ interface NotesPanelProps {
   onDownload: (id: string) => void;
   onPin: (id: string) => void;
   onArchive: (id: string) => void;
+  onDuplicate: (id: string) => void;
   archive: boolean;
   sort: NoteSort;
   onSort: (sort: NoteSort) => void;
@@ -32,7 +33,7 @@ interface NotesPanelProps {
   onDragEnd: () => void;
 }
 
-export function NotesPanel({ notes, loading, error, currentNoteId, onCreate, onReload, onSelect, onDownload, onPin, onArchive, archive,
+export function NotesPanel({ notes, loading, error, currentNoteId, onCreate, onReload, onSelect, onDownload, onPin, onArchive, onDuplicate, archive,
   trash, query, tagId, tags, onQuery, onTag, disabled, canDrag, onReorder, onDragStart, onDragEnd, sort, onSort }: NotesPanelProps) {
   const empty = notes.length === 0;
   const filtered = Boolean(query.trim() || tagId);
@@ -125,7 +126,8 @@ export function NotesPanel({ notes, loading, error, currentNoteId, onCreate, onR
                 </button>
                 <NoteCardActions title={note.title} disabled={disabled} onDownload={() => onDownload(note.id)}
                   isPinned={note.isPinned} onPin={trash || archive ? undefined : () => onPin(note.id)}
-                  archived={archive} onArchive={trash ? undefined : () => onArchive(note.id)} />
+                  archived={archive} onArchive={trash ? undefined : () => onArchive(note.id)}
+                  onDuplicate={trash || archive ? undefined : () => onDuplicate(note.id)} />
               </li>
             ))}
           </ul>

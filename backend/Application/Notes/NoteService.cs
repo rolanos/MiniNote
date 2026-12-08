@@ -94,6 +94,30 @@ public sealed class NoteService(INoteRepository repository, TimeProvider timePro
         return note is null ? null : ToResponse(note);
     }
 
+    public async Task<(NoteResponse Note, bool Created)?> DuplicateAsync(Guid id, ChangeTrashRequest request, Guid requestId,
+        CancellationToken cancellationToken)
+    {
+        var version = RequireVersion(request.Version);
+        var fingerprint = Convert.ToHexString(SHA256.HashData(
+            JsonSerializer.SerializeToUtf8Bytes(new { Operation = "duplicate", SourceId = id, Version = version })));
+        var existing = await repository.FindAsync(requestId, cancellationToken);
+        if (existing is not null)
+        {
+            if (existing.CreationFingerprint != fingerprint) throw new IdempotencyConflictException();
+            return (ToResponse(existing), false);
+        }
+        var source = await repository.FindAsync(id, cancellationToken);
+        if (source is null) return null;
+        if (source.Version != version || source.DeletedAt is not null || source.ArchivedAt is not null)
+            throw new NoteVersionConflictException();
+        var copy = Note.Create(requestId, source.Title, source.Content, timeProvider.GetUtcNow().UtcDateTime, source.NotebookId);
+        copy.Tags.AddRange(source.Tags);
+        copy.RememberCreationFingerprint(fingerprint);
+        var (saved, created) = await repository.AddOrGetAsync(copy, cancellationToken);
+        if (saved.CreationFingerprint != fingerprint) throw new IdempotencyConflictException();
+        return (ToResponse(saved), created);
+    }
+
     public Task<IReadOnlyList<NotebookResponse>> ListNotebooksAsync(CancellationToken cancellationToken) =>
         repository.ListNotebooksAsync(cancellationToken);
 

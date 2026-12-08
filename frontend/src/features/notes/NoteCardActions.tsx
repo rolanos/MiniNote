@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Icon } from '../../components/Icon';
 
-export function NoteCardActions({ title, disabled, onDownload, onPin, isPinned, onArchive, archived }: {
+export function NoteCardActions({ title, disabled, onDownload, onPin, isPinned, onArchive, archived, onDuplicate }: {
   title: string;
   disabled: boolean;
   onDownload: () => void;
@@ -9,6 +9,7 @@ export function NoteCardActions({ title, disabled, onDownload, onPin, isPinned, 
   isPinned: boolean;
   onArchive?: () => void;
   archived: boolean;
+  onDuplicate?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
@@ -48,6 +49,9 @@ export function NoteCardActions({ title, disabled, onDownload, onPin, isPinned, 
         </button>}
         {onArchive && <button type="button" className="text-button" disabled={disabled} onClick={() => { close(); onArchive(); }}>
           <Icon name="archive" size={17} />{archived ? 'Вернуть из архива' : 'В архив'}
+        </button>}
+        {onDuplicate && <button type="button" className="text-button" disabled={disabled} onClick={() => { close(); onDuplicate(); }}>
+          <Icon name="copy" size={17} />Дублировать
         </button>}
         <button ref={action} type="button" className="text-button" disabled={disabled} onClick={() => { close(); onDownload(); }}>
           <Icon name="download" size={17} />Скачать Markdown

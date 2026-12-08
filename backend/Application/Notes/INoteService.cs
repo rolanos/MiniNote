@@ -8,6 +8,8 @@ public interface INoteService
     Task<NoteResponse?> OrganizeAsync(Guid id, ChangeOrganizationRequest request, CancellationToken cancellationToken);
     Task<NoteResponse?> SetDeletedAsync(Guid id, ChangeTrashRequest request, bool deleted, CancellationToken cancellationToken);
     Task<NoteResponse?> SetArchivedAsync(Guid id, ChangeTrashRequest request, bool archived, CancellationToken cancellationToken);
+    Task<(NoteResponse Note, bool Created)?> DuplicateAsync(Guid id, ChangeTrashRequest request, Guid requestId,
+        CancellationToken cancellationToken);
     Task<IReadOnlyList<NotebookResponse>> ListNotebooksAsync(CancellationToken cancellationToken);
     Task<bool> ReorderNoteAsync(Guid id, ReorderRequest request, CancellationToken cancellationToken);
     Task<bool> ReorderNotebookAsync(Guid id, ReorderRequest request, CancellationToken cancellationToken);
