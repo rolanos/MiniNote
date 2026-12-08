@@ -32,11 +32,11 @@ public sealed class Note
     {
         var note = Create(id, title, content, createdAt, notebook.Id);
         note.MoveTo(notebook);
-        note.DeletedAt = deletedAt;
+        note.SetDeletedAt(deletedAt);
         note.SortPosition = sortPosition;
         note.IsPinned = isPinned;
-        note.UpdatedAt = updatedAt ?? note.CreatedAt;
-        note.ArchivedAt = archivedAt;
+        note.UpdatedAt = ToUtcMicroseconds(updatedAt ?? note.CreatedAt);
+        note.SetArchivedAt(archivedAt);
         note.Version = version;
         note.Tags.AddRange(tags);
         note.RememberCreationFingerprint(creationFingerprint);
@@ -51,8 +51,8 @@ public sealed class Note
         {
             Id = id,
             NotebookId = notebookId,
-            CreatedAt = DateTime.SpecifyKind(utcNow, DateTimeKind.Utc),
-            UpdatedAt = DateTime.SpecifyKind(utcNow, DateTimeKind.Utc)
+            CreatedAt = ToUtcMicroseconds(utcNow),
+            UpdatedAt = ToUtcMicroseconds(utcNow)
         };
         note.UpdateContent(title, content);
         return note;
@@ -77,18 +77,21 @@ public sealed class Note
         NotebookId = notebook.Id;
     }
 
-    public void SetDeletedAt(DateTime? utcDate) => DeletedAt = utcDate;
+    public void SetDeletedAt(DateTime? utcDate) => DeletedAt = utcDate.HasValue ? ToUtcMicroseconds(utcDate.Value) : null;
 
     public void SetPinned(bool pinned) => IsPinned = pinned;
 
-    public void SetArchivedAt(DateTime? utcDate) => ArchivedAt = utcDate;
+    public void SetArchivedAt(DateTime? utcDate) => ArchivedAt = utcDate.HasValue ? ToUtcMicroseconds(utcDate.Value) : null;
 
     public void RecordSave(string? updateFingerprint, DateTime utcNow)
     {
         Version++;
-        UpdatedAt = DateTime.SpecifyKind(utcNow, DateTimeKind.Utc);
+        UpdatedAt = ToUtcMicroseconds(utcNow);
         LastUpdateFingerprint = updateFingerprint;
     }
+
+    // Match PostgreSQL precision so a write response equals subsequent reads and retries.
+    private static DateTime ToUtcMicroseconds(DateTime value) => new(value.Ticks / 10 * 10, DateTimeKind.Utc);
 
     public static string NumberedTitle(string title, int number)
     {

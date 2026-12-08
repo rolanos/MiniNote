@@ -6,6 +6,7 @@ import { NoteEditor } from './features/notes/NoteEditor';
 import { NoteOrganization } from './features/notes/NoteOrganization';
 import { NotebookSidebar, type NoteMove, type NoteView } from './features/notes/NotebookSidebar';
 import { NotesPanel } from './features/notes/NotesPanel';
+import { NoteTemplatePicker } from './features/notes/NoteTemplatePicker';
 import { useNoteEditor } from './features/notes/useNoteEditor';
 import { useNotes } from './features/notes/useNotes';
 import { noteDragType } from './features/notes/useReorderDrop';
@@ -196,6 +197,10 @@ export function App() {
           <button className="button button-primary new-note" onClick={start} disabled={createDisabled}>
             <Icon name="plus" size={21} /> Новая заметка
           </button>
+          <NoteTemplatePicker disabled={createDisabled} onSelect={draft => {
+            setMove(null);
+            editor.start(notebookId, draft);
+          }} />
         </div>
       </header>
       {editor.organizationError && <div className="catalog-error" role="alert">{editor.organizationError}</div>}

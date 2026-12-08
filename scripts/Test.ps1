@@ -58,6 +58,10 @@ try {
         content = ('Updated text ' * 300) + "`n- [x] Completed item`n- [ ] Pending item"
     } | ConvertTo-Json -Depth 5 -Compress
     $expected = Invoke-RestMethod "$apiUrl/api/notes/$($created.id)" -Method Put -ContentType 'application/json' -Body $editedPayload
+    $pinPayload = @{ version = $expected.version; isPinned = $true } | ConvertTo-Json -Compress
+    $expected = Invoke-RestMethod "$apiUrl/api/notes/$($created.id)/organization" -Method Patch -ContentType 'application/json' -Body $pinPayload
+    $archivePayload = @{ version = $expected.version } | ConvertTo-Json -Compress
+    $expected = Invoke-RestMethod "$apiUrl/api/notes/$($created.id)/archive" -Method Post -ContentType 'application/json' -Body $archivePayload
 
     foreach ($service in @('backend', 'postgres')) {
         foreach ($operation in @('restart', 'recreate')) {
@@ -69,7 +73,7 @@ try {
             Assert-Command "$service $operation"
             Wait-Api
             $restored = Invoke-RestMethod "$apiUrl/api/notes/$($created.id)"
-            if ($restored.id -ne $expected.id -or $restored.title -cne $expected.title -or $restored.content -cne $expected.content -or $restored.createdAt -cne $expected.createdAt -or $restored.version -ne $expected.version) {
+            if ($restored.id -ne $expected.id -or $restored.title -cne $expected.title -or $restored.content -cne $expected.content -or $restored.createdAt -cne $expected.createdAt -or $restored.updatedAt -cne $expected.updatedAt -or $restored.archivedAt -cne $expected.archivedAt -or !$restored.isPinned -or $restored.version -ne $expected.version) {
                 throw "Note changed after $service $operation."
             }
             $replayed = Invoke-WebRequest "$apiUrl/api/notes" -Method Post -Headers $headers -ContentType 'application/json' -Body $payload -UseBasicParsing

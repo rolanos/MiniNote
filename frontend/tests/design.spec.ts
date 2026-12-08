@@ -59,6 +59,16 @@ for (const width of [320, 768, 1440]) {
     const create = await box(page.getByRole('button', { name: 'Новая заметка', exact: true }));
     expect(importer.x + importer.width).toBeLessThanOrEqual(create.x);
     expect(create.x + create.width).toBeLessThanOrEqual(width);
+    const templateTrigger = page.getByRole('button', { name: 'Создать из шаблона', exact: true });
+    const template = await box(templateTrigger);
+    expect(create.x + create.width).toBeLessThanOrEqual(template.x);
+    expect(template.x + template.width).toBeLessThanOrEqual(width);
+    await templateTrigger.click();
+    const templates = await box(page.getByRole('group', { name: 'Шаблоны заметок' }));
+    expect(templates.x).toBeGreaterThanOrEqual(0);
+    expect(templates.x + templates.width).toBeLessThanOrEqual(width);
+    await page.keyboard.press('Escape');
+    await expect(templateTrigger).toBeFocused();
 
     const card = page.getByRole('button', { name: `Открыть заметку: ${note.title}`, exact: true });
     await card.click();

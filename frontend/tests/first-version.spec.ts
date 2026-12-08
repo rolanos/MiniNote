@@ -387,7 +387,7 @@ test('US-04: устаревшая вкладка сохраняет чернов
   await checkbox.check();
   await saved(secondTab);
   expect(await (await request.get(`/api/notes/${note.id}`)).json()).toEqual({
-    ...current, version: current.version + 1, content: updatedText.replace('[ ]', '[x]'),
+    ...current, version: current.version + 1, content: updatedText.replace('[ ]', '[x]'), updatedAt: expect.any(String),
   });
 });
 

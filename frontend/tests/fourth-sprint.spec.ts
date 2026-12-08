@@ -268,3 +268,51 @@ test('US-19: параллельные копии получают уникаль
   expect((await request.post(`/api/notes/${distinct[0].id}/duplicate`, { data, headers })).status()).toBe(409);
   expect(await (await request.get(`/api/notes/${source.id}`)).json()).toEqual(source);
 });
+
+test('US-20: три шаблона создают редактируемые заметки и остаются неизменными', async ({ page, request }) => {
+  const book = await notebook(request);
+  await page.goto('/');
+  await view(page, book.name).click();
+  const picker = page.getByRole('button', { name: 'Создать из шаблона', exact: true });
+  await picker.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'План дня', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeFocused();
+  await expect(page.getByRole('group', { name: 'Шаблоны заметок' })).toHaveCount(0);
+
+  for (const title of ['План дня', 'Встреча', 'Покупки']) {
+    const choose = async (): Promise<Note> => {
+      await picker.click();
+      await expect(page.getByRole('group', { name: 'Шаблоны заметок' }).getByRole('button'))
+        .toHaveText(['План дня', 'Встреча', 'Покупки']);
+      const created = page.waitForResponse(response => response.url().endsWith('/api/notes')
+        && response.request().method() === 'POST' && response.status() === 201);
+      await page.getByRole('button', { name: title, exact: true }).click();
+      return (await created).json();
+    };
+    const initial = await choose();
+    expect(initial).toMatchObject({ title, notebookId: book.id });
+    expect(initial.content.length).toBeGreaterThan(10);
+    await expect(page.getByLabel('Заголовок', { exact: true })).toHaveValue(title);
+    const checks = page.getByRole('checkbox');
+    expect(await checks.count()).toBeGreaterThan(0);
+    await checks.first().check();
+    await page.getByLabel('Заголовок', { exact: true }).fill(`Мой ${title}`);
+    const next = await choose();
+    expect(next.id).not.toBe(initial.id);
+    expect(next.content).toBe(initial.content);
+    expect(next.notebookId).toBe(book.id);
+    await expect(checks.first()).not.toBeChecked();
+    const edited: Note = await (await request.get(`/api/notes/${initial.id}`)).json();
+    expect(edited.title).toBe(`Мой ${title}`);
+    expect(edited.content).toContain('- [x]');
+  }
+  await page.reload();
+  await picker.click();
+  const created = page.waitForResponse(response => response.url().endsWith('/api/notes')
+    && response.request().method() === 'POST' && response.ok());
+  await page.getByRole('button', { name: 'План дня', exact: true }).click();
+  expect(await (await created).json()).toMatchObject({ notebookName: 'Личное' });
+  await expect(page.getByLabel('Заголовок', { exact: true })).toBeEditable();
+});
