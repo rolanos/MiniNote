@@ -22,7 +22,7 @@ public sealed class WorkspaceBackups(NotesDbContext db, TimeProvider clock)
                 Format = WorkspaceBackup.FormatName, Version = WorkspaceBackup.CurrentVersion, Notebooks = notebooks,
                 Tags = tags, Notes = notes.Select(n => new BackupNote(n.Id, n.NotebookId, n.Title, n.Content,
                     n.CreatedAt, n.DeletedAt, n.SortPosition, n.Tags.Select(t => t.Id).Order().ToArray(), n.CreationFingerprint,
-                    n.IsPinned, n.UpdatedAt)).ToArray()
+                    n.IsPinned, n.UpdatedAt, n.ArchivedAt)).ToArray()
             };
             await transaction.CommitAsync(token);
             return backup;
@@ -32,7 +32,8 @@ public sealed class WorkspaceBackups(NotesDbContext db, TimeProvider clock)
     {
         await ValidateAsync(backup, cancellationToken);
         var trash = backup.Notes.Count(note => note.DeletedAt.HasValue);
-        return new BackupPreview(backup.Version, backup.Notebooks.Count, backup.Tags.Count, backup.Notes.Count - trash, trash);
+        var archive = backup.Notes.Count(note => note.DeletedAt is null && note.ArchivedAt.HasValue);
+        return new BackupPreview(backup.Version, backup.Notebooks.Count, backup.Tags.Count, backup.Notes.Count - trash - archive, trash, archive);
     }
 
     public async Task ImportAsync(WorkspaceBackup backup, CancellationToken cancellationToken)
@@ -59,7 +60,7 @@ public sealed class WorkspaceBackups(NotesDbContext db, TimeProvider clock)
             db.Tags.AddRange(tags.Values);
             db.Notes.AddRange(backup.Notes.Select(n => Note.FromBackup(n.Id, n.Title, n.Content, n.CreatedAt.UtcDateTime,
                 n.DeletedAt?.UtcDateTime, n.SortPosition, version, notebooks[n.NotebookId], n.TagIds.Select(id => tags[id]),
-                n.CreationFingerprint, n.IsPinned, n.UpdatedAt?.UtcDateTime)));
+                n.CreationFingerprint, n.IsPinned, n.UpdatedAt?.UtcDateTime, n.ArchivedAt?.UtcDateTime)));
             await db.SaveChangesAsync(token);
             await transaction.CommitAsync(token);
         }, cancellationToken);

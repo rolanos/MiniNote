@@ -15,6 +15,8 @@ interface NotesPanelProps {
   onSelect: (id: string) => void;
   onDownload: (id: string) => void;
   onPin: (id: string) => void;
+  onArchive: (id: string) => void;
+  archive: boolean;
   sort: NoteSort;
   onSort: (sort: NoteSort) => void;
   trash: boolean;
@@ -30,7 +32,7 @@ interface NotesPanelProps {
   onDragEnd: () => void;
 }
 
-export function NotesPanel({ notes, loading, error, currentNoteId, onCreate, onReload, onSelect, onDownload, onPin,
+export function NotesPanel({ notes, loading, error, currentNoteId, onCreate, onReload, onSelect, onDownload, onPin, onArchive, archive,
   trash, query, tagId, tags, onQuery, onTag, disabled, canDrag, onReorder, onDragStart, onDragEnd, sort, onSort }: NotesPanelProps) {
   const empty = notes.length === 0;
   const filtered = Boolean(query.trim() || tagId);
@@ -52,10 +54,10 @@ export function NotesPanel({ notes, loading, error, currentNoteId, onCreate, onR
   return (
     <section className="notes-panel" aria-labelledby="notes-heading">
       <div className="notes-heading-row">
-        <h2 className="section-title" id="notes-heading"><Icon name={trash ? 'trash' : 'layers'} />{trash ? 'Корзина' : 'Заметки'}</h2>
+        <h2 className="section-title" id="notes-heading"><Icon name={trash ? 'trash' : archive ? 'archive' : 'layers'} />{trash ? 'Корзина' : archive ? 'Архив' : 'Заметки'}</h2>
         <span className="count-badge">{loading || error ? '—' : notes.length}</span>
       </div>
-      {!trash && (
+      {!trash && !archive && (
         <div className="notes-filters">
           <input type="search" className="control" placeholder="Поиск заметок" aria-label="Поиск заметок"
             value={query} disabled={disabled} onChange={event => onQuery(event.target.value)} />
@@ -89,8 +91,8 @@ export function NotesPanel({ notes, loading, error, currentNoteId, onCreate, onR
         {!loading && !error && empty && (
           <div className="list-empty">
             <div className="empty-icon"><Icon name="note" size={27} /></div>
-            <h3>{trash ? 'Корзина пуста' : filtered ? 'Ничего не найдено' : 'Здесь будут ваши заметки'}</h3>
-            {!trash && !filtered && (
+            <h3>{trash ? 'Корзина пуста' : archive ? 'Архив пуст' : filtered ? 'Ничего не найдено' : 'Здесь будут ваши заметки'}</h3>
+            {!trash && !archive && !filtered && (
               <button className="text-button" disabled={disabled} onClick={onCreate}>
                 <Icon name="plus" size={17} />Создать заметку
               </button>
@@ -122,7 +124,8 @@ export function NotesPanel({ notes, loading, error, currentNoteId, onCreate, onR
                   </div>
                 </button>
                 <NoteCardActions title={note.title} disabled={disabled} onDownload={() => onDownload(note.id)}
-                  isPinned={note.isPinned} onPin={trash ? undefined : () => onPin(note.id)} />
+                  isPinned={note.isPinned} onPin={trash || archive ? undefined : () => onPin(note.id)}
+                  archived={archive} onArchive={trash ? undefined : () => onArchive(note.id)} />
               </li>
             ))}
           </ul>

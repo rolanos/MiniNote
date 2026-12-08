@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 type IconName = 'plus' | 'book' | 'notebooks' | 'layers' | 'note' | 'check' | 'arrow' | 'alert' | 'refresh' | 'trash'
-  | 'download' | 'upload' | 'backup' | 'more' | 'pin';
+  | 'download' | 'upload' | 'backup' | 'more' | 'pin' | 'archive';
 
 const paths: Record<IconName, ReactNode> = {
   plus: <path d="M12 5v14M5 12h14" />,
@@ -19,6 +19,7 @@ const paths: Record<IconName, ReactNode> = {
   backup: <><rect x="4" y="5" width="16" height="14" rx="2" /><path d="M4 13h16m-4 3h1" /></>,
   more: <path d="M5 12h.01m6.99 0h.01m6.99 0h.01" strokeWidth="3" />,
   pin: <path d="m16 3 5 5-4 1-3 5v4l-3-3-6 6m6-6-5-5h4l5-3 1-4Z" />,
+  archive: <><rect x="3" y="3" width="18" height="5" rx="1" /><path d="M5 8v12h14V8M10 12h4" /></>,
 };
 
 export function Icon({ name, size = 22 }: { name: IconName; size?: number }) {

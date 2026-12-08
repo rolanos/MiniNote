@@ -8,6 +8,7 @@ export interface BackupPreview {
   tags: number;
   activeNotes: number;
   trashedNotes: number;
+  archivedNotes: number;
 }
 
 export async function getBackup() {

@@ -14,11 +14,13 @@ public sealed class NoteRepository(NotesDbContext db, TimeProvider clock) : INot
     public async Task<IReadOnlyList<NoteListItemResponse>> ListAsync(NoteFilter filter, CancellationToken cancellationToken)
     {
         var notes = db.Notes.AsNoTracking().Where(note => filter.Trash ? note.DeletedAt != null : note.DeletedAt == null);
-        if (!filter.Trash && filter.NotebookId is Guid notebookId)
+        if (!filter.Trash) notes = notes.Where(note => filter.Archive ? note.ArchivedAt != null : note.ArchivedAt == null);
+        var active = !filter.Trash && !filter.Archive;
+        if (active && filter.NotebookId is Guid notebookId)
             notes = notes.Where(note => note.NotebookId == notebookId);
-        if (!filter.Trash && filter.TagId is Guid tagId)
+        if (active && filter.TagId is Guid tagId)
             notes = notes.Where(note => note.Tags.Any(tag => tag.Id == tagId));
-        if (!filter.Trash && !string.IsNullOrWhiteSpace(filter.Query))
+        if (active && !string.IsNullOrWhiteSpace(filter.Query))
         {
             var escaped = filter.Query.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
             var pattern = "%" + escaped + "%";
@@ -32,7 +34,8 @@ public sealed class NoteRepository(NotesDbContext db, TimeProvider clock) : INot
             .Select(note => new NoteListItemResponse(
                 note.Id, note.Title,
                 note.Content.Length > 160 ? note.Content.Substring(0, 160) : note.Content,
-                note.NotebookId, note.Notebook.Name, note.CreatedAt, note.SortPosition, note.IsPinned, note.UpdatedAt))
+                note.NotebookId, note.Notebook.Name, note.CreatedAt, note.SortPosition, note.IsPinned, note.UpdatedAt,
+                note.ArchivedAt))
             .ToListAsync(cancellationToken);
     }
 
@@ -150,6 +153,19 @@ public sealed class NoteRepository(NotesDbContext db, TimeProvider clock) : INot
         await OrderedNotebooks()
             .Select(notebook => new NotebookResponse(notebook.Id, notebook.Name)).ToListAsync(cancellationToken);
 
+    public async Task<Note?> SetArchivedAsync(Guid id, long version, DateTime? archivedAt, CancellationToken cancellationToken)
+    {
+        var note = await WithOrganization().SingleOrDefaultAsync(value => value.Id == id, cancellationToken);
+        if (note is null) return null;
+        if (note.DeletedAt is not null) throw new NoteVersionConflictException();
+        if ((note.ArchivedAt is null) == (archivedAt is null)) return note;
+        if (note.Version != version) throw new NoteVersionConflictException();
+        note.SetArchivedAt(archivedAt);
+        note.RecordSave(null, clock.GetUtcNow().UtcDateTime);
+        await SaveVersionedAsync(cancellationToken);
+        return note;
+    }
+
     private IOrderedQueryable<Notebook> OrderedNotebooks() =>
         db.Notebooks.AsNoTracking().OrderBy(notebook => notebook.SortPosition == null).ThenBy(notebook => notebook.SortPosition)
             .ThenByDescending(notebook => notebook.Id == Notebook.PersonalId)
@@ -157,7 +173,7 @@ public sealed class NoteRepository(NotesDbContext db, TimeProvider clock) : INot
 
     public Task<bool> ReorderNoteAsync(Guid id, Guid targetId, bool before, CancellationToken cancellationToken) =>
         ReorderAsync(id, targetId, before, OrderNotes(db.Notes.AsNoTracking())
-            .Select(note => new ReorderItem(note.Id, note.DeletedAt == null, note.IsPinned)),
+            .Select(note => new ReorderItem(note.Id, note.DeletedAt == null && note.ArchivedAt == null, note.IsPinned)),
             "LOCK TABLE \"Notes\" IN SHARE ROW EXCLUSIVE MODE",
             order => $"""
                 UPDATE "Notes" AS item SET "SortPosition" = ordered.position::int
@@ -205,7 +221,7 @@ public sealed class NoteRepository(NotesDbContext db, TimeProvider clock) : INot
 
     public async Task<IReadOnlyList<TagResponse>> ListTagsAsync(CancellationToken cancellationToken)
     {
-        var activeTagIds = db.Notes.Where(note => note.DeletedAt == null)
+        var activeTagIds = db.Notes.Where(note => note.DeletedAt == null && note.ArchivedAt == null)
             .SelectMany(note => note.Tags).Select(tag => tag.Id);
         return await db.Tags.AsNoTracking().Where(tag => activeTagIds.Contains(tag.Id)).OrderBy(tag => tag.Name)
             .Select(tag => new TagResponse(tag.Id, tag.Name)).ToListAsync(cancellationToken);
@@ -252,7 +268,7 @@ public sealed class NoteRepository(NotesDbContext db, TimeProvider clock) : INot
 
     private static void RequireActiveVersion(Note note, long version)
     {
-        if (note.Version != version || note.DeletedAt is not null)
+        if (note.Version != version || note.DeletedAt is not null || note.ArchivedAt is not null)
             throw new NoteVersionConflictException();
     }
 

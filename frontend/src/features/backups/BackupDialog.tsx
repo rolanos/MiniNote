@@ -139,6 +139,7 @@ export function BackupDialog({ onClose, saveChanges, onImported }: {
           <div><dt>Блокноты</dt><dd>{step.selected.summary.notebooks}</dd></div>
           <div><dt>Заметки</dt><dd>{step.selected.summary.activeNotes}</dd></div>
           <div><dt>В корзине</dt><dd>{step.selected.summary.trashedNotes}</dd></div>
+          <div><dt>В архиве</dt><dd>{step.selected.summary.archivedNotes ?? 0}</dd></div>
           <div><dt>Теги</dt><dd>{step.selected.summary.tags}</dd></div>
         </dl>
         <p className="backup-warning">При импорте содержимое файла полностью заменит текущие данные.</p>
@@ -146,7 +147,7 @@ export function BackupDialog({ onClose, saveChanges, onImported }: {
           <Icon name="download" size={17} />Скачать текущую копию
         </button>
       </>}
-      {step.kind === 'confirm' && <p className="backup-warning">Файл «{step.selected.file.name}» заменит текущие заметки, блокноты, теги и корзину.</p>}
+      {step.kind === 'confirm' && <p className="backup-warning">Файл «{step.selected.file.name}» заменит текущие заметки, блокноты, теги, архив и корзину.</p>}
       {step.kind === 'done' && <p>Данные из файла готовы к работе.</p>}
       {(busy || message) && <p className="backup-status" role="status">{busy ? progress : message}</p>}
       {error && <p className="backup-error" role="alert">{error}</p>}

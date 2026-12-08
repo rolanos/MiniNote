@@ -62,8 +62,10 @@ export function NoteEditor({ state, hasNotes, onStart, onChange, onSubmit, onRet
   const saving = state.status === 'saving';
   const failed = state.status === 'failed';
   const conflict = state.status === 'conflict';
+  const archived = Boolean(savedNote?.archivedAt);
   const trashed = Boolean(savedNote?.deletedAt);
-  const saved = Boolean(savedNote) && !dirty && !saving && !failed && !conflict && !trashed;
+  const readOnly = trashed || archived;
+  const saved = Boolean(savedNote) && !dirty && !saving && !failed && !conflict && !readOnly;
   const hint = saving ? 'Сохраняем на сервере…'
     : failed || conflict ? 'Не удалось сохранить изменения' : 'Ожидание автосохранения…';
   const notebookName = savedNote?.notebookName ?? 'Личное';
@@ -75,8 +77,8 @@ export function NoteEditor({ state, hasNotes, onStart, onChange, onSubmit, onRet
           <Icon name="book" size={20} /><span>{notebookName}</span>
         </span>
         <div className="editor-toolbar-actions">
-          <span className="editor-mode">{trashed ? 'Только просмотр' : 'Автосохранение'}</span>
-          {savedNote && !trashed && (
+          <span className="editor-mode">{readOnly ? 'Только просмотр' : 'Автосохранение'}</span>
+          {savedNote && !readOnly && (
             <button type="button" className="editor-trash" aria-label="В корзину" title="В корзину"
               disabled={organizing || conflict} onClick={onTrash}>
               <Icon name="trash" size={18} />
@@ -85,7 +87,7 @@ export function NoteEditor({ state, hasNotes, onStart, onChange, onSubmit, onRet
         </div>
       </div>
       {organization}
-      <fieldset className="note-fields" disabled={trashed || organizing}>
+      <fieldset className="note-fields" disabled={readOnly || organizing}>
         <label className="visually-hidden" htmlFor="note-title">Заголовок</label>
         <input
         ref={titleInput}
@@ -131,7 +133,7 @@ export function NoteEditor({ state, hasNotes, onStart, onChange, onSubmit, onRet
               {savedNote && <time dateTime={savedNote.createdAt}>{formatDate(savedNote.createdAt)}</time>}
             </>
           ) : (
-            <span className="draft-hint">{organizing ? 'Применяем изменения…' : trashed ? 'Заметка в корзине' : hint}</span>
+            <span className="draft-hint">{organizing ? 'Применяем изменения…' : archived ? 'Заметка в архиве' : trashed ? 'Заметка в корзине' : hint}</span>
           )}
         </div>
         {saving && <span className="spinner" aria-hidden="true" />}

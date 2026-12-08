@@ -55,7 +55,7 @@ export function useNoteEditor(onSaved: (note: Note) => void) {
   function saveOnce(): Promise<Note | null> {
     if (inFlight.current) return inFlight.current;
     const snapshot = current.current;
-    if (!('draft' in snapshot) || snapshot.status === 'conflict' || snapshot.note?.deletedAt) return Promise.resolve(null);
+    if (!('draft' in snapshot) || snapshot.status === 'conflict' || snapshot.note?.deletedAt || snapshot.note?.archivedAt) return Promise.resolve(null);
     if (!hasDraftChanges(snapshot) && snapshot.status !== 'failed') return Promise.resolve(snapshot.note);
     // Always retry creation with the original payload, even if input has advanced.
     // Once creation is confirmed, current input is saved with PUT on the same ID.
@@ -167,7 +167,7 @@ export function useNoteEditor(onSaved: (note: Note) => void) {
 
   function editDraft(update: (draft: NoteDraft) => NoteDraft) {
     const latest = current.current;
-    if (!('draft' in latest) || mutation.current || latest.note?.deletedAt) return;
+    if (!('draft' in latest) || mutation.current || latest.note?.deletedAt || latest.note?.archivedAt) return;
     lastChangedAt.current = Date.now();
     commit({ ...latest, draft: update(latest.draft) });
   }

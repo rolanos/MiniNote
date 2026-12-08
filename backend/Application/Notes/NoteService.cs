@@ -10,6 +10,8 @@ public sealed class NoteService(INoteRepository repository, TimeProvider timePro
 {
     public Task<IReadOnlyList<NoteListItemResponse>> ListAsync(NoteFilter filter, CancellationToken cancellationToken)
     {
+        if (filter.Trash && filter.Archive)
+            throw new DomainValidationException("archive", "Выберите архив или корзину.");
         if (filter.Sort is not ("manual" or "title" or "created" or "modified"))
             throw new DomainValidationException("sort", "Выберите ручной порядок, заголовок, дату создания или изменения.");
         return repository.ListAsync(filter, cancellationToken);
@@ -28,7 +30,7 @@ public sealed class NoteService(INoteRepository repository, TimeProvider timePro
             return null;
 
         var version = RequireVersion(request.Version);
-        if (note.DeletedAt is not null)
+        if (note.DeletedAt is not null || note.ArchivedAt is not null)
             throw new NoteVersionConflictException();
 
         var stale = note.Version != version;
@@ -85,6 +87,13 @@ public sealed class NoteService(INoteRepository repository, TimeProvider timePro
         return note is null ? null : ToResponse(note);
     }
 
+    public async Task<NoteResponse?> SetArchivedAsync(Guid id, ChangeTrashRequest request, bool archived, CancellationToken cancellationToken)
+    {
+        var archivedAt = archived ? timeProvider.GetUtcNow().UtcDateTime : (DateTime?)null;
+        var note = await repository.SetArchivedAsync(id, RequireVersion(request.Version), archivedAt, cancellationToken);
+        return note is null ? null : ToResponse(note);
+    }
+
     public Task<IReadOnlyList<NotebookResponse>> ListNotebooksAsync(CancellationToken cancellationToken) =>
         repository.ListNotebooksAsync(cancellationToken);
 
@@ -107,7 +116,7 @@ public sealed class NoteService(INoteRepository repository, TimeProvider timePro
     private static NoteResponse ToResponse(Note note) => new(
         note.Id, note.Title, note.Content, note.NotebookId, note.Notebook.Name, note.CreatedAt, note.Version,
         note.DeletedAt, note.Tags.OrderBy(tag => tag.Name).Select(tag => new TagResponse(tag.Id, tag.Name)).ToArray(),
-        note.SortPosition, note.IsPinned, note.UpdatedAt);
+        note.SortPosition, note.IsPinned, note.UpdatedAt, note.ArchivedAt);
 
     private static bool RequirePlacement(Guid id, ReorderRequest request)
     {

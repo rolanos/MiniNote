@@ -10,6 +10,7 @@ export interface NoteListItem {
   notebookName: string;
   createdAt: string;
   updatedAt: string;
+  archivedAt: string | null;
   sortPosition: number | null;
   isPinned: boolean;
 }
@@ -35,6 +36,7 @@ export interface NoteFilter {
   tagId?: string;
   query?: string;
   trash?: boolean;
+  archive?: boolean;
   sort?: NoteSort;
 }
 
@@ -67,6 +69,7 @@ export function reorderItem(list: 'notes' | 'notebooks', id: string, targetId: s
 export function listNotes(filter: NoteFilter, signal?: AbortSignal): Promise<NoteListItem[]> {
   const params = new URLSearchParams();
   if (filter.trash) params.set('trash', 'true');
+  if (filter.archive) params.set('archive', 'true');
   if (filter.sort && filter.sort !== 'manual') params.set('sort', filter.sort);
   if (filter.notebookId) params.set('notebookId', filter.notebookId);
   if (filter.tagId) params.set('tagId', filter.tagId);
@@ -124,5 +127,11 @@ export function setNoteInTrash(note: Note, trash: boolean): Promise<Note> {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ version: note.version }),
+  });
+}
+
+export function setNoteArchived(note: Note, archived: boolean): Promise<Note> {
+  return request(`/api/notes/${encodeURIComponent(note.id)}/${archived ? 'archive' : 'unarchive'}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: note.version }),
   });
 }

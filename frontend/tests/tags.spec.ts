@@ -6,7 +6,7 @@ test.beforeEach(async ({ page }) => {
   let note: Note = {
     id: 'tag-test-note', title: 'Заметка с тегом', content: 'Текст заметки',
     notebookId: 'personal', notebookName: 'Личное', createdAt: '2026-01-01T12:00:00Z', updatedAt: '2026-01-01T12:00:00Z',
-    sortPosition: null, version: 1, deletedAt: null, isPinned: false, tags: [tags[0]],
+    sortPosition: null, version: 1, deletedAt: null, archivedAt: null, isPinned: false, tags: [tags[0]],
   };
 
   await page.route(url => url.pathname.startsWith('/api/'), async route => {

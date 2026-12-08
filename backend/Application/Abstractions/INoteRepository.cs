@@ -11,6 +11,7 @@ public interface INoteRepository
     Task<Note?> OrganizeAsync(Guid id, long version, ChangeOrganizationRequest request, Tag? newTag,
         CancellationToken cancellationToken);
     Task<Note?> SetDeletedAsync(Guid id, long version, DateTime? deletedAt, CancellationToken cancellationToken);
+    Task<Note?> SetArchivedAsync(Guid id, long version, DateTime? archivedAt, CancellationToken cancellationToken);
     Task<IReadOnlyList<NotebookResponse>> ListNotebooksAsync(CancellationToken cancellationToken);
     Task<bool> ReorderNoteAsync(Guid id, Guid targetId, bool before, CancellationToken cancellationToken);
     Task<bool> ReorderNotebookAsync(Guid id, Guid targetId, bool before, CancellationToken cancellationToken);

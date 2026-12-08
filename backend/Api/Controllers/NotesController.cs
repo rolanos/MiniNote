@@ -55,6 +55,22 @@ public sealed class NotesController(INoteService notes) : ControllerBase
     public Task<ActionResult<NoteResponse>> Trash(Guid id, ChangeTrashRequest request, CancellationToken cancellationToken) =>
         SetDeleted(id, request, true, cancellationToken);
 
+    /// <summary>Переместить заметку в архив или вернуть её в исходный блокнот.</summary>
+    [HttpPost("{id:guid}/archive")]
+    public Task<ActionResult<NoteResponse>> Archive(Guid id, ChangeTrashRequest request, CancellationToken cancellationToken) =>
+        SetArchived(id, request, true, cancellationToken);
+
+    [HttpPost("{id:guid}/unarchive")]
+    public Task<ActionResult<NoteResponse>> Unarchive(Guid id, ChangeTrashRequest request, CancellationToken cancellationToken) =>
+        SetArchived(id, request, false, cancellationToken);
+
+    private async Task<ActionResult<NoteResponse>> SetArchived(
+        Guid id, ChangeTrashRequest request, bool archived, CancellationToken cancellationToken)
+    {
+        var note = await notes.SetArchivedAsync(id, request, archived, cancellationToken);
+        return note is null ? NoteNotFound() : Ok(note);
+    }
+
     [HttpPost("{id:guid}/restore")]
     public Task<ActionResult<NoteResponse>> Restore(Guid id, ChangeTrashRequest request, CancellationToken cancellationToken) =>
         SetDeleted(id, request, false, cancellationToken);

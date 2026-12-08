@@ -36,8 +36,9 @@ export function useNotes(filter: NoteFilter) {
 
   const upsert = useCallback((note: Note) => {
     const matches = Boolean(filter.trash) === Boolean(note.deletedAt)
-      && (!filter.notebookId || filter.notebookId === note.notebookId)
-      && (!filter.tagId || note.tags.some(tag => tag.id === filter.tagId));
+      && (filter.trash || Boolean(filter.archive) === Boolean(note.archivedAt))
+      && (filter.archive || filter.trash || !filter.notebookId || filter.notebookId === note.notebookId)
+      && (filter.archive || filter.trash || !filter.tagId || note.tags.some(tag => tag.id === filter.tagId));
     setResult(current => {
       if (current.filter !== filter || (matches && filter.query)) return current;
       const notes = current.notes.filter(existing => existing.id !== note.id);
@@ -48,6 +49,7 @@ export function useNotes(filter: NoteFilter) {
           sortPosition: current.notes.find(existing => existing.id === note.id)?.sortPosition ?? note.sortPosition,
           isPinned: note.isPinned,
           updatedAt: note.updatedAt,
+          archivedAt: note.archivedAt,
         });
         notes.sort((a, b) => (filter.trash ? 0 : Number(b.isPinned) - Number(a.isPinned)
           || (filter.sort === 'title' ? a.title.toLowerCase().localeCompare(b.title.toLowerCase())

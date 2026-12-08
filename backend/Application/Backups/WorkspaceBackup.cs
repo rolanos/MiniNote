@@ -20,6 +20,6 @@ public sealed record BackupTag(Guid Id, string Name);
 public sealed record BackupNote(Guid Id, Guid NotebookId, string Title, string Content, DateTimeOffset CreatedAt,
     DateTimeOffset? DeletedAt, int? SortPosition, IReadOnlyList<Guid> TagIds,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CreationFingerprint = null,
-    bool IsPinned = false, DateTimeOffset? UpdatedAt = null);
+    bool IsPinned = false, DateTimeOffset? UpdatedAt = null, DateTimeOffset? ArchivedAt = null);
 
-public sealed record BackupPreview(int Version, int Notebooks, int Tags, int ActiveNotes, int TrashedNotes);
+public sealed record BackupPreview(int Version, int Notebooks, int Tags, int ActiveNotes, int TrashedNotes, int ArchivedNotes);

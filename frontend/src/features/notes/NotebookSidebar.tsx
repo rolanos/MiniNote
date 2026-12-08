@@ -4,7 +4,7 @@ import { Icon } from '../../components/Icon';
 import { errorMessage } from '../../utils/errors';
 import { noteDragType, notebookDragType, useReorderDrop, type Reorder } from './useReorderDrop';
 
-export type NoteView = { kind: 'active'; notebookId?: string } | { kind: 'trash' };
+export type NoteView = { kind: 'active'; notebookId?: string } | { kind: 'trash' | 'archive' };
 export type NoteMove = Pick<NoteListItem, 'id' | 'notebookId'>;
 
 export function NotebookSidebar({ notebooks, view, onSelect, onCreated, disabled,
@@ -97,6 +97,10 @@ export function NotebookSidebar({ notebooks, view, onSelect, onCreated, disabled
             </button>
           );
         })}
+        <button type="button" className="notebook-link" disabled={disabled}
+          aria-current={view.kind === 'archive' ? 'page' : undefined} onClick={() => onSelect({ kind: 'archive' })}>
+          <Icon name="archive" size={19} /><span>Архив</span>
+        </button>
         <button type="button" className="notebook-link trash-link" disabled={disabled}
           aria-current={view.kind === 'trash' ? 'page' : undefined} onClick={() => onSelect({ kind: 'trash' })}>
           <Icon name="trash" size={19} /><span>Корзина</span>

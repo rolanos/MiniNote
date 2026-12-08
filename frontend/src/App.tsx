@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getNote, listNotebooks, listTags, organizeNote, reorderItem, setNoteInTrash, type Notebook, type NoteSort, type OrganizationChange, type Tag } from './api/notes';
+import { getNote, listNotebooks, listTags, organizeNote, reorderItem, setNoteArchived, setNoteInTrash, type Notebook, type NoteSort, type OrganizationChange, type Tag } from './api/notes';
 import { Icon } from './components/Icon';
 import { BackupDialog } from './features/backups/BackupDialog';
 import { NoteEditor } from './features/notes/NoteEditor';
@@ -39,19 +39,20 @@ export function App() {
   const [readingMarkdown, setReadingMarkdown] = useState(false);
   const markdownInput = useRef<HTMLInputElement>(null);
   const trash = view.kind === 'trash';
+  const archive = view.kind === 'archive';
   const notebookId = view.kind === 'active' ? view.notebookId : undefined;
   const search = query.trim();
-  const filter = useMemo(() => trash ? { trash: true } : { notebookId, tagId, query: search, sort },
-    [trash, notebookId, tagId, search, sort]);
+  const filter = useMemo(() => trash ? { trash: true } : archive ? { archive: true } : { notebookId, tagId, query: search, sort },
+    [trash, archive, notebookId, tagId, search, sort]);
   const { notes, loading, error, upsert, reload } = useNotes(filter);
   const editor = useNoteEditor(upsert);
   const selectedNote = 'note' in editor.state ? editor.state.note : null;
   const currentNoteId = 'noteId' in editor.state ? editor.state.noteId : selectedNote?.id;
   const announcement = selectedNote ? `Открыта заметка «${selectedNote.title}».` : '';
-  const canReorderNotes = !trash && sort === 'manual' && !loading && !error && !editor.organizing && !reordering && notes.length > 1;
-  const canDragNote = !trash && !editor.organizing && !reordering && editor.state.status !== 'loading'
+  const canReorderNotes = !trash && !archive && sort === 'manual' && !loading && !error && !editor.organizing && !reordering && notes.length > 1;
+  const canDragNote = !trash && !archive && !editor.organizing && !reordering && editor.state.status !== 'loading'
     && (canReorderNotes || notebooks.length > 1);
-  const createDisabled = trash || editor.organizing || readingMarkdown || (editor.state.status === 'saving' && !editor.state.note);
+  const createDisabled = trash || archive || editor.organizing || readingMarkdown || (editor.state.status === 'saving' && !editor.state.note);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -80,7 +81,7 @@ export function App() {
   function selectView(next: NoteView) {
     setMove(null);
     setMoveStatus('');
-    if (next.kind === view.kind && (next.kind === 'trash' || next.notebookId === notebookId)) return;
+    if (next.kind === view.kind && (next.kind !== 'active' || next.notebookId === notebookId)) return;
     editor.switchView(() => setView(next));
   }
 
@@ -121,6 +122,11 @@ export function App() {
 
   async function toggleTrash() {
     const saved = await editor.changeOrganization(note => setNoteInTrash(note, !note.deletedAt), true);
+    if (saved) refreshCatalog();
+  }
+
+  async function toggleArchive(id: string) {
+    const saved = await editor.changeOrganization(note => setNoteArchived(note, !note.archivedAt), true, id);
     if (saved) refreshCatalog();
   }
 
@@ -200,6 +206,8 @@ export function App() {
           onReload={reload}
           onDownload={id => void downloadNote(id)}
           onPin={id => void editor.changeOrganization(note => organizeNote(note, { isPinned: !note.isPinned }), false, id)}
+          onArchive={id => void toggleArchive(id)}
+          archive={archive}
           onSelect={id => {
             setMove(null);
             editor.select(id);
@@ -241,12 +249,13 @@ export function App() {
             onRetryLoad={() => currentNoteId && editor.select(currentNoteId)}
             onReloadConflict={editor.reloadConflict}
             onTrash={() => void toggleTrash()}
-            trashView={trash}
+            trashView={trash || archive}
             organizing={editor.organizing}
             organization={selectedNote && <NoteOrganization key={selectedNote.id}
               note={selectedNote} tags={tags}
               disabled={editor.organizing || editor.state.status === 'conflict'}
               onChange={changeTags}
+              onUnarchive={() => void toggleArchive(selectedNote.id)}
               onRestore={() => void toggleTrash()} />}
           />
         </section>
