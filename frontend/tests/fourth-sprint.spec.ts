@@ -284,7 +284,8 @@ test('US-20: три шаблона создают редактируемые з�
   for (const title of ['План дня', 'Встреча', 'Покупки']) {
     const choose = async (): Promise<Note> => {
       await picker.click();
-      await expect(page.getByRole('group', { name: 'Шаблоны заметок' }).getByRole('button'))
+      await expect(page.getByRole('group', { name: 'Шаблоны заметок' })
+        .getByRole('button', { name: /^(План дня|Встреча|Покупки)$/ }))
         .toHaveText(['План дня', 'Встреча', 'Покупки']);
       const created = page.waitForResponse(response => response.url().endsWith('/api/notes')
         && response.request().method() === 'POST' && response.status() === 201);
@@ -315,4 +316,45 @@ test('US-20: три шаблона создают редактируемые з�
   await page.getByRole('button', { name: 'План дня', exact: true }).click();
   expect(await (await created).json()).toMatchObject({ notebookName: 'Личное' });
   await expect(page.getByLabel('Заголовок', { exact: true })).toBeEditable();
+});
+
+test('US-20: заметку можно сохранить в шаблоны, использовать и удалить шаблон', async ({ page, request }) => {
+  const book = await notebook(request);
+  const source = await seed(request, book, 'Чек-лист ' + randomUUID(), 'Подготовка');
+  const content = 'План\n- [x] Согласовать\n\n~~~text\n- [x] Пример\n~~~';
+  const picker = page.getByRole('button', { name: 'Создать из шаблона', exact: true });
+  const choice = page.getByRole('group', { name: 'Шаблоны заметок' })
+    .getByRole('button', { name: source.title, exact: true });
+
+  try {
+    await page.goto('/');
+    await view(page, book.name).click();
+    await card(page, source.title).click();
+    await page.getByLabel('Текст заметки', { exact: true }).fill(content);
+    await action(page, source.title, 'Сохранить как шаблон');
+    await expect(page.getByText('Шаблон «' + source.title + '» сохранён.')).toBeVisible();
+    await page.reload();
+    await view(page, book.name).click();
+    await picker.click();
+    const created = page.waitForResponse(response => response.url().endsWith('/api/notes')
+      && response.request().method() === 'POST' && response.status() === 201);
+    await choice.click();
+    const fromTemplate: Note = await (await created).json();
+    expect(fromTemplate).toMatchObject({
+      notebookId: book.id,
+      content: content.replace('[x] Согласовать', '[ ] Согласовать'),
+    });
+
+    await picker.click();
+    await page.getByRole('button', { name: 'Удалить шаблон: ' + source.title, exact: true }).click();
+    await expect(choice).toHaveCount(0);
+    await page.reload();
+    await picker.click();
+    await expect(page.getByRole('button', { name: 'Встреча', exact: true })).toBeVisible();
+    await expect(choice).toHaveCount(0);
+    expect(await (await request.get('/api/notes/' + source.id)).json()).toMatchObject({ content });
+    expect((await request.get('/api/notes/' + fromTemplate.id)).ok()).toBe(true);
+  } finally {
+    await request.delete('/api/templates/' + source.id);
+  }
 });

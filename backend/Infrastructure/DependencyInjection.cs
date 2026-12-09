@@ -14,6 +14,7 @@ public static class DependencyInjection
             postgres => postgres.EnableRetryOnFailure(3)));
         services.AddScoped<INoteRepository, NoteRepository>();
         services.AddScoped<WorkspaceBackups>();
+        services.AddScoped<NoteTemplates>();
         return services;
     }
 }

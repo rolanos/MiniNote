@@ -17,12 +17,14 @@ public sealed class WorkspaceBackups(NotesDbContext db, TimeProvider clock)
             var tags = await db.Tags.AsNoTracking().OrderBy(t => t.Id)
                 .Select(t => new BackupTag(t.Id, t.Name)).ToListAsync(token);
             var notes = await db.Notes.AsNoTracking().Include(n => n.Tags).OrderBy(n => n.Id).ToListAsync(token);
+            var templates = await db.NoteTemplates.AsNoTracking().OrderBy(t => t.Id).ToListAsync(token);
             var backup = new WorkspaceBackup
             {
                 Format = WorkspaceBackup.FormatName, Version = WorkspaceBackup.CurrentVersion, Notebooks = notebooks,
                 Tags = tags, Notes = notes.Select(n => new BackupNote(n.Id, n.NotebookId, n.Title, n.Content,
                     n.CreatedAt, n.DeletedAt, n.SortPosition, n.Tags.Select(t => t.Id).Order().ToArray(), n.CreationFingerprint,
-                    n.IsPinned, n.UpdatedAt, n.ArchivedAt)).ToArray()
+                    n.IsPinned, n.UpdatedAt, n.ArchivedAt)).ToArray(),
+                Templates = templates
             };
             await transaction.CommitAsync(token);
             return backup;
@@ -33,7 +35,8 @@ public sealed class WorkspaceBackups(NotesDbContext db, TimeProvider clock)
         await ValidateAsync(backup, cancellationToken);
         var trash = backup.Notes.Count(note => note.DeletedAt.HasValue);
         var archive = backup.Notes.Count(note => note.DeletedAt is null && note.ArchivedAt.HasValue);
-        return new BackupPreview(backup.Version, backup.Notebooks.Count, backup.Tags.Count, backup.Notes.Count - trash - archive, trash, archive);
+        return new BackupPreview(backup.Version, backup.Notebooks.Count, backup.Tags.Count,
+            backup.Notes.Count - trash - archive, trash, archive, backup.Templates?.Count);
     }
 
     public async Task ImportAsync(WorkspaceBackup backup, CancellationToken cancellationToken)
@@ -44,7 +47,7 @@ public sealed class WorkspaceBackups(NotesDbContext db, TimeProvider clock)
             db.ChangeTracker.Clear();
             await using var transaction = await db.Database.BeginTransactionAsync(token);
             await db.Database.ExecuteSqlRawAsync("""
-                LOCK TABLE "Notes", "Notebooks", "Tags", "NoteTags" IN SHARE ROW EXCLUSIVE MODE
+                LOCK TABLE "Notes", "Notebooks", "Tags", "NoteTags", "NoteTemplates" IN SHARE ROW EXCLUSIVE MODE
                 """, token);
 
             // Invalidate stale editors, even when a restored note retains its original ID.
@@ -53,6 +56,11 @@ public sealed class WorkspaceBackups(NotesDbContext db, TimeProvider clock)
             await db.Notes.ExecuteDeleteAsync(token);
             await db.Notebooks.ExecuteDeleteAsync(token);
             await db.Tags.ExecuteDeleteAsync(token);
+            if (backup.Templates is { } templates)
+            {
+                await db.NoteTemplates.ExecuteDeleteAsync(token);
+                db.NoteTemplates.AddRange(templates);
+            }
 
             var notebooks = backup.Notebooks.ToDictionary(n => n.Id, n => Notebook.FromBackup(n.Id, n.Name, n.SortPosition));
             var tags = backup.Tags.ToDictionary(t => t.Id, t => Tag.FromBackup(t.Id, t.Name));
@@ -80,6 +88,18 @@ public sealed class WorkspaceBackups(NotesDbContext db, TimeProvider clock)
                 throw Invalid("Проверьте идентификаторы, названия и порядок блокнотов.");
         if (!notebooks.Contains(Notebook.PersonalId))
             throw Invalid("В копии отсутствует блокнот по умолчанию.");
+
+        if (backup.Templates is { } templates)
+        {
+            var templateIds = new HashSet<Guid>();
+            foreach (var template in templates)
+            {
+                if (template is null || template.Id == Guid.Empty || !templateIds.Add(template.Id)
+                    || !IsName(template.Title, Note.MaxTitleLength) || template.Content is null
+                    || template.Content.Length > Note.MaxContentLength || template.Content.Contains('\0'))
+                    throw Invalid("В копии есть некорректный шаблон или дубли идентификаторов шаблонов.");
+            }
+        }
 
         var tags = new HashSet<Guid>();
         var tagNames = new HashSet<string>(StringComparer.Ordinal);

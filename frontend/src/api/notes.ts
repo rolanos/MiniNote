@@ -52,6 +52,10 @@ export interface NoteDraft {
   content: string;
 }
 
+export interface NoteTemplate extends NoteDraft {
+  id: string;
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetchApi(path, options);
   if (response.status === 204) return undefined as T;
@@ -96,6 +100,18 @@ export function createNote(draft: NoteDraft, requestId: string, notebookId?: str
     headers: { 'Content-Type': 'application/json', 'Idempotency-Key': requestId },
     body: JSON.stringify({ ...draft, notebookId }),
   });
+}
+
+export function listTemplates(signal: AbortSignal): Promise<NoteTemplate[]> {
+  return request('/api/templates', { signal });
+}
+
+export function saveNoteAsTemplate(id: string): Promise<NoteTemplate> {
+  return request('/api/templates/' + encodeURIComponent(id), { method: 'PUT' });
+}
+
+export function deleteTemplate(id: string): Promise<void> {
+  return request('/api/templates/' + encodeURIComponent(id), { method: 'DELETE' });
 }
 
 export function listNotebooks(signal: AbortSignal): Promise<Notebook[]> {

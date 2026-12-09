@@ -38,6 +38,14 @@ function findFenceStarts(lines: string[]) {
   return starts;
 }
 
+export function resetTaskChecks(content: string): string {
+  const parts = content.split(/(\r\n|\r|\n)/);
+  const lines = parts.filter((_, index) => index % 2 === 0);
+  const fences = findFenceStarts(lines);
+  return parts.map((part, index) => index % 2 === 0 && !fences[index / 2]
+    ? part.replace(taskPattern, '$1 $3$4') : part).join('');
+}
+
 function readBlocks(lines: string[], editing: LineRange | null, fenceStarts: Uint32Array) {
   const blocks: (Task | TextBlock)[] = [];
   const isEditing = (index: number) => editing && index >= editing.start && index < editing.end;

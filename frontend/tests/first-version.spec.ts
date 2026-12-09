@@ -577,9 +577,12 @@ test('API: валидация чек-листа, пустого заголовк
     '/api/notebooks', '/api/notebooks/{id}/position', '/api/notes', '/api/notes/{id}',
     '/api/notes/{id}/archive', '/api/notes/{id}/duplicate', '/api/notes/{id}/organization', '/api/notes/{id}/position', '/api/notes/{id}/restore',
     '/api/notes/{id}/trash', '/api/notes/{id}/unarchive', '/api/tags',
+    '/api/templates', '/api/templates/{id}',
   ]);
   expect(Object.keys(schema.paths['/api/notes']).sort()).toEqual(['get', 'post']);
   expect(Object.keys(schema.paths['/api/notes/{id}']).sort()).toEqual(['get', 'put']);
   expect(Object.keys(schema.paths['/api/notes/{id}/position'])).toEqual(['patch']);
   expect(Object.keys(schema.paths['/api/notebooks/{id}/position'])).toEqual(['patch']);
+  expect(Object.keys(schema.paths['/api/templates'])).toEqual(['get']);
+  expect(Object.keys(schema.paths['/api/templates/{id}']).sort()).toEqual(['delete', 'put']);
 });

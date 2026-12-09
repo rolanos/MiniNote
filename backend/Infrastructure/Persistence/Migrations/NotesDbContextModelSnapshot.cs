@@ -79,6 +79,26 @@ namespace MiniNote.Infrastructure.Persistence.Migrations
                     b.ToTable("Notes");
                 });
 
+            modelBuilder.Entity("MiniNote.Domain.Entities.NoteTemplate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(2610000)
+                        .HasColumnType("character varying(2610000)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("NoteTemplates");
+                });
+
             modelBuilder.Entity("MiniNote.Domain.Entities.Notebook", b =>
                 {
                     b.Property<Guid>("Id")

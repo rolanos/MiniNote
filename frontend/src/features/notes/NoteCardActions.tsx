@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Icon } from '../../components/Icon';
 
-export function NoteCardActions({ title, disabled, onDownload, onPin, isPinned, onArchive, archived, onDuplicate }: {
+export function NoteCardActions({ title, disabled, onDownload, onPin, isPinned, onArchive, archived, onDuplicate, onSaveTemplate }: {
   title: string;
   disabled: boolean;
   onDownload: () => void;
@@ -10,6 +10,7 @@ export function NoteCardActions({ title, disabled, onDownload, onPin, isPinned, 
   onArchive?: () => void;
   archived: boolean;
   onDuplicate?: () => void;
+  onSaveTemplate?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
@@ -52,6 +53,9 @@ export function NoteCardActions({ title, disabled, onDownload, onPin, isPinned, 
         </button>}
         {onDuplicate && <button type="button" className="text-button" disabled={disabled} onClick={() => { close(); onDuplicate(); }}>
           <Icon name="copy" size={17} />Дублировать
+        </button>}
+        {onSaveTemplate && <button type="button" className="text-button" disabled={disabled} onClick={() => { close(); onSaveTemplate(); }}>
+          <Icon name="template" size={17} />Сохранить как шаблон
         </button>}
         <button ref={action} type="button" className="text-button" disabled={disabled} onClick={() => { close(); onDownload(); }}>
           <Icon name="download" size={17} />Скачать Markdown

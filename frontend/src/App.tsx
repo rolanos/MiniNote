@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ApiError, duplicateNote, getNote, listNotebooks, listTags, organizeNote, reorderItem, setNoteArchived, setNoteInTrash, type Note, type Notebook, type NoteSort, type OrganizationChange, type Tag } from './api/notes';
+import { ApiError, duplicateNote, getNote, listNotebooks, listTags, organizeNote, reorderItem, saveNoteAsTemplate, setNoteArchived, setNoteInTrash, type Note, type Notebook, type NoteSort, type OrganizationChange, type Tag } from './api/notes';
 import { Icon } from './components/Icon';
 import { BackupDialog } from './features/backups/BackupDialog';
 import { NoteEditor } from './features/notes/NoteEditor';
@@ -38,6 +38,9 @@ export function App() {
   const [downloadError, setDownloadError] = useState('');
   const [importError, setImportError] = useState('');
   const [readingMarkdown, setReadingMarkdown] = useState(false);
+  const [savingTemplate, setSavingTemplate] = useState(false);
+  const [templateStatus, setTemplateStatus] = useState('');
+  const [templateError, setTemplateError] = useState('');
   const markdownInput = useRef<HTMLInputElement>(null);
   const duplicateAttempts = useRef(new Map<string, { note: Note; requestId: string }>());
   const trash = view.kind === 'trash';
@@ -158,6 +161,22 @@ export function App() {
     }
   }
 
+  async function saveTemplate(id: string) {
+    setSavingTemplate(true);
+    setTemplateStatus('');
+    setTemplateError('');
+    try {
+      if (id === currentNoteId && !await editor.submit())
+        throw new Error('Сначала сохраните изменения заметки.');
+      const { title } = await saveNoteAsTemplate(id);
+      setTemplateStatus('Шаблон «' + title + '» сохранён.');
+    } catch (cause) {
+      setTemplateError('Не удалось сохранить шаблон. ' + errorMessage(cause));
+    } finally {
+      setSavingTemplate(false);
+    }
+  }
+
   function refreshCatalog() {
     setCatalogRevision(current => current + 1);
   }
@@ -207,6 +226,8 @@ export function App() {
       {reorderError && <div className="catalog-error" role="alert">{reorderError}</div>}
       {downloadError && <div className="catalog-error" role="alert">{downloadError}</div>}
       {importError && <div className="catalog-error" role="alert">{importError}</div>}
+      {templateError && <div className="catalog-error" role="alert">{templateError}</div>}
+      {templateStatus && <div className="template-save-status" role="status">{templateStatus}</div>}
 
       <main className="workspace">
         <NotebookSidebar notebooks={notebooks} view={view} disabled={editor.organizing} onSelect={selectView}
@@ -229,6 +250,7 @@ export function App() {
           onPin={id => void editor.changeOrganization(note => organizeNote(note, { isPinned: !note.isPinned }), false, id)}
           onArchive={id => void toggleArchive(id)}
           onDuplicate={id => void duplicate(id)}
+          onSaveTemplate={savingTemplate ? undefined : id => void saveTemplate(id)}
           archive={archive}
           onSelect={id => {
             setMove(null);

@@ -141,13 +141,14 @@ export function BackupDialog({ onClose, saveChanges, onImported }: {
           <div><dt>В корзине</dt><dd>{step.selected.summary.trashedNotes}</dd></div>
           <div><dt>В архиве</dt><dd>{step.selected.summary.archivedNotes ?? 0}</dd></div>
           <div><dt>Теги</dt><dd>{step.selected.summary.tags}</dd></div>
+          {step.selected.summary.templates != null && <div><dt>Шаблоны</dt><dd>{step.selected.summary.templates}</dd></div>}
         </dl>
         <p className="backup-warning">При импорте содержимое файла полностью заменит текущие данные.</p>
         <button type="button" className="text-button" disabled={Boolean(busy)} onClick={() => void download()}>
           <Icon name="download" size={17} />Скачать текущую копию
         </button>
       </>}
-      {step.kind === 'confirm' && <p className="backup-warning">Файл «{step.selected.file.name}» заменит текущие заметки, блокноты, теги, архив и корзину.</p>}
+      {step.kind === 'confirm' && <p className="backup-warning">Файл «{step.selected.file.name}» заменит текущие заметки, блокноты, теги, архив и корзину{step.selected.summary.templates != null ? ', а также шаблоны' : ''}.</p>}
       {step.kind === 'done' && <p>Данные из файла готовы к работе.</p>}
       {(busy || message) && <p className="backup-status" role="status">{busy ? progress : message}</p>}
       {error && <p className="backup-error" role="alert">{error}</p>}
